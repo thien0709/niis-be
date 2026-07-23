@@ -20,7 +20,7 @@ pub struct Post {
     pub author_name: String, 
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct CreatePostPayload {
     pub title: String,
     pub content_markdown: String,
@@ -28,7 +28,7 @@ pub struct CreatePostPayload {
     pub category_id: Option<Uuid>,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct UpdatePostPayload {
     pub title: Option<String>,
     pub content_markdown: Option<String>,
