@@ -8,27 +8,30 @@ pub struct Claims {
     pub iat: usize,
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct RegisterPayload {
     pub username: String,
+    pub display_name: Option<String>, 
     pub password: String,
+    pub confirm_password: String,    
 }
 
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize)]
 pub struct LoginPayload {
     pub username: String,
     pub password: String,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct UserInfo {
     pub id: String,
     pub username: String,
+    pub display_name: Option<String>,
     pub role: String,
     pub status: String,
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize, Deserialize)]
 pub struct AuthResponse {
     pub token: String,
     pub user: UserInfo,

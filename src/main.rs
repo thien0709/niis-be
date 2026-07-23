@@ -41,7 +41,6 @@ async fn main() -> Result<(), sqlx::Error> {
         auth_service: create_auth_service(&pool),
     };
 
-    // Gom tất cả các route hiện tại vào một "nhóm"
     let api_routes = Router::new()
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
@@ -56,7 +55,7 @@ async fn main() -> Result<(), sqlx::Error> {
             patch(update_category).delete(delete_category),
         )
         .route("/categories/{id}/posts", get(get_posts_by_category));
-    // Bọc nhóm đó vào tiền tố /api/v1 và gắn State
+
     let app = Router::new()
         .nest("/api/v1", api_routes)
         .with_state(app_state);
