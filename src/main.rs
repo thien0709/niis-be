@@ -44,12 +44,10 @@ async fn main() -> Result<(), sqlx::Error> {
     let api_routes = Router::new()
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
-        .route("/post", post(create_post))
-        .route("/post/{id}", patch(edit_post).delete(delete_post)) // Giữ nguyên ngoặc nhọn nhé!
-        .route("/posts/{slug}", get(get_post_by_slug))
-        .route("/posts", get(get_posts))
-        .route("/category", post(create_category))
-        .route("/categories", get(get_categories))
+        .route("/posts", get(get_posts).post(create_post))
+        .route("/posts/slug/{slug}", get(get_post_by_slug))
+        .route("/posts/{id}", patch(edit_post).delete(delete_post))
+        .route("/categories", get(get_categories).post(create_category))
         .route(
             "/categories/{id}",
             patch(update_category).delete(delete_category),
