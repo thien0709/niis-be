@@ -12,11 +12,10 @@ use crate::state::AppState;
 
 pub async fn create_category(
     State(state): State<AppState>,
-    claims: Claims,
+    claims: Claims, 
     Json(payload): Json<CreateCategoryPayload>,
 ) -> Result<Json<Category>, StatusCode> {
     
-    // Đẩy payload sang Service, Handler không cần biết bên trong tạo slug ra sao
     match state.category_service.create_category(&claims, payload).await {
         Ok(category) => Ok(Json(category)),
         Err(CategoryError::Forbidden) => Err(StatusCode::FORBIDDEN),
@@ -28,6 +27,7 @@ pub async fn get_categories(
     State(state): State<AppState>,
 ) -> Result<Json<Vec<Category>>, StatusCode> {
     
+    // API này là Public, không cần biến claims
     match state.category_service.get_categories().await {
         Ok(categories) => Ok(Json(categories)),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -36,7 +36,7 @@ pub async fn get_categories(
 
 pub async fn update_category(
     State(state): State<AppState>,
-    claims: Claims,
+    claims: Claims, // Bắt buộc có token
     Path(category_id): Path<Uuid>,
     Json(payload): Json<UpdateCategoryPayload>,
 ) -> Result<Json<Category>, StatusCode> {
@@ -51,7 +51,7 @@ pub async fn update_category(
 
 pub async fn delete_category(
     State(state): State<AppState>,
-    claims: Claims,
+    claims: Claims, // Bắt buộc có token
     Path(category_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     

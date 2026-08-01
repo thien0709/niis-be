@@ -23,18 +23,15 @@ impl CategoryRepository for PostgresCategoryRepository {
         sqlx::query_as!(
             Category,
             r#"
-            INSERT INTO categories (id, name, slug, description) 
-            VALUES (gen_random_uuid(), $1, $2, $3)
+            INSERT INTO categories (name, slug, description) 
+            VALUES ($1, $2, $3)
             RETURNING id, name, slug, description, created_at
             "#,
             payload.name, slug, payload.description
         )
         .fetch_one(&self.pool)
         .await
-        .map_err(|e| {
-            println!("Lỗi DB: {}", e);
-            "Lỗi Database".to_string()
-        })
+        .map_err(|e| e.to_string()) // Trả lỗi gốc (string) lên Service để dễ debug
     }
 
     async fn get_all(&self) -> Result<Vec<Category>, String> {
@@ -44,7 +41,7 @@ impl CategoryRepository for PostgresCategoryRepository {
         )
         .fetch_all(&self.pool)
         .await
-        .map_err(|_| "Lỗi Database".to_string())
+        .map_err(|e| e.to_string())
     }
 
     async fn update(&self, id: Uuid, payload: &UpdateCategoryPayload, new_slug: Option<&String>) -> Result<Option<Category>, String> {
@@ -62,14 +59,14 @@ impl CategoryRepository for PostgresCategoryRepository {
         )
         .fetch_optional(&self.pool)
         .await
-        .map_err(|_| "Lỗi Database".to_string())
+        .map_err(|e| e.to_string())
     }
 
     async fn delete(&self, id: Uuid) -> Result<u64, String> {
         let result = sqlx::query!("DELETE FROM categories WHERE id = $1", id)
             .execute(&self.pool)
             .await
-            .map_err(|_| "Lỗi Database".to_string())?;
+            .map_err(|e| e.to_string())?;
             
         Ok(result.rows_affected())
     }
