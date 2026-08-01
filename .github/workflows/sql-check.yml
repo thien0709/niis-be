@@ -1,0 +1,54 @@
+name: Rust SQLx Check
+
+on:
+  push:
+    branches: [ "dev", "main" ]
+  pull_request:
+    branches: [ "dev", "main" ]
+
+jobs:
+  check-sql:
+    name: Validate SQLx Queries
+    runs-on: ubuntu-latest
+    
+    # 1. Dựng một database PostgreSQL ảo ngay trên GitHub
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: niis_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    # Đưa biến môi trường kết nối vào DB ảo vừa tạo
+    env:
+      DATABASE_URL: postgres://postgres:password@localhost:5432/niis_db
+
+    steps:
+      - name: Kéo source code về
+        uses: actions/checkout@v4
+
+      - name: Cài đặt Rust (Stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache dependencies (Giúp các lần chạy sau nhanh hơn)
+        uses: Swatinem/rust-cache@v2
+
+      - name: Cài đặt SQLx CLI
+        run: cargo install sqlx-cli --no-default-features --features postgres
+
+      - name: Khởi tạo Database & Chạy Migrations
+        # Bước này yêu cầu bạn đã có thư mục `migrations` chứa các file .sql
+        run: sqlx database setup
+
+      - name: Kiểm tra tính hợp lệ của file sqlx-data.json
+        # Lệnh --check sẽ so sánh code Rust của bạn với cấu trúc DB ảo.
+        # Nếu bạn gõ sai SQL hoặc quên chạy prepare ở máy, nó sẽ đánh rớt (Fail) ngay!
+        run: cargo sqlx prepare --check --workspace
