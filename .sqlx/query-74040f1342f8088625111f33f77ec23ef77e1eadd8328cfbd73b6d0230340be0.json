@@ -1,0 +1,106 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH inserted AS (\n                INSERT INTO posts (author_id, category_id, title, slug, content_markdown, cover_image_url, published)\n                VALUES ($1, $2, $3, $4, $5, $6, $7)\n                RETURNING *\n            )\n            SELECT i.id, i.author_id, i.category_id, i.title, i.slug, i.content_markdown, \n                   i.cover_image_url, i.published, i.created_at, i.updated_at, \n                   i.like_count, i.comment_count, i.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\"\n            FROM inserted i \n            LEFT JOIN users u ON i.author_id = u.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "author_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "category_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "content_markdown",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "cover_image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "published",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 8,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 10,
+        "name": "like_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "comment_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "save_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 13,
+        "name": "author_name!",
+        "type_info": "Varchar"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null
+    ]
+  },
+  "hash": "74040f1342f8088625111f33f77ec23ef77e1eadd8328cfbd73b6d0230340be0"
+}
