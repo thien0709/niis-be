@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::models::{Category, CreateCategoryPayload, UpdateCategoryPayload};
 use super::service::CategoryError; 
 use crate::features::auth::Claims;
-use crate::state::AppState;
+use crate::core::state::AppState;
 
 pub async fn create_category(
     State(state): State<AppState>,

@@ -5,7 +5,7 @@ use axum::{
 };
 use uuid::Uuid;
 
-use crate::state::AppState;
+use crate::core::state::AppState;
 use crate::features::auth::Claims;
 use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 use super::service::PostError; // Import PostError từ service

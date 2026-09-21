@@ -2,7 +2,7 @@ use axum::{Json, extract::State, http::StatusCode};
 
 use super::models::{AuthResponse, LoginPayload, RegisterPayload};
 use super::service::AuthError;
-use crate::state::AppState;
+use crate::core::state::AppState;
 
 pub async fn register(
     State(state): State<AppState>,

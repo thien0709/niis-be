@@ -4,9 +4,8 @@ use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
 use std::env;
 
-mod error;
+mod core;
 mod features;
-mod state;
 mod utils;
 
 use features::auth::handlers::{login, register};
@@ -16,11 +15,12 @@ use features::categories::handlers::{
 use features::posts::handlers::{
     create_post, delete_post, edit_post, get_post_by_slug, get_posts, get_posts_by_category,
 };
-use state::AppState;
 
 use crate::features::categories::create_category_service;
 use crate::features::posts::create_post_service;
 use crate::features::auth::create_auth_service;
+use crate::core::state::AppState;
+use crate::core::error::AppError;
 
 #[tokio::main]
 async fn main() -> Result<(), sqlx::Error> {
