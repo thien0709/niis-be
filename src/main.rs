@@ -3,6 +3,7 @@ use axum::routing::{get, patch, post};
 use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
 use std::env;
+use std::sync::Arc;                          
 
 mod core;
 mod features;
@@ -19,13 +20,15 @@ use features::posts::handlers::{
 use crate::features::categories::create_category_service;
 use crate::features::posts::create_post_service;
 use crate::features::auth::create_auth_service;
-use crate::core::state::AppState;
-use crate::core::error::AppError;
+use crate::core::state::{AppState, AppConfig};
 
 #[tokio::main]
 async fn main() -> Result<(), sqlx::Error> {
     dotenv().ok();
-
+    // Load configuration from environment variables
+    let config = AppConfig {
+        jwt_secret: env::var("JWT_SECRET").expect("JWT_SECRET must be set"),
+    };
     let database_url = env::var("DATABASE_URL").expect("DATABASE_URL must be set");
 
     let pool = PgPoolOptions::new()
@@ -33,14 +36,14 @@ async fn main() -> Result<(), sqlx::Error> {
         .connect(&database_url)
         .await?;
 
-    println!("✅ Connected to database!");
+    println!(" Connected to database!");
 
-    let app_state = AppState {
+let app_state = Arc::new(AppState {
+        config,
         category_service: create_category_service(&pool),
         post_service: create_post_service(&pool),
         auth_service: create_auth_service(&pool),
-    };
-
+    });
     let api_routes = Router::new()
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
@@ -57,7 +60,7 @@ async fn main() -> Result<(), sqlx::Error> {
     let app = Router::new()
         .nest("/api/v1", api_routes)
         .with_state(app_state);
-    // Chạy server
+
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await.unwrap();
     println!("🚀 Server running on http://localhost:8080");
     axum::serve(listener, app).await.unwrap();
