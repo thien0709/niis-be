@@ -4,18 +4,14 @@ use slug::slugify;
 use super::models::{Category, CreateCategoryPayload, UpdateCategoryPayload};
 use super::repository::CategoryRepository;
 use crate::features::auth::Claims;
+use super::error::CategoryError;
+use crate::features::auth::models::Role;
 
 #[derive(Clone)]
 pub struct CategoryService {
     repo: Arc<dyn CategoryRepository>,
 }
 
-#[derive(Debug)]
-pub enum CategoryError {
-    Forbidden,
-    NotFound,
-    InternalError,
-}
 
 impl CategoryService {
     pub fn new(repo: Arc<dyn CategoryRepository>) -> Self {
@@ -24,7 +20,7 @@ impl CategoryService {
 
     pub async fn create_category(&self, claims: &Claims, payload: CreateCategoryPayload) -> Result<Category, CategoryError> {
         // Chỉ admin mới có quyền tạo category
-        if claims.role != "admin" { 
+        if claims.role != Role::Admin { 
             return Err(CategoryError::Forbidden); 
         }
 
@@ -45,7 +41,7 @@ impl CategoryService {
 
     pub async fn update_category(&self, claims: &Claims, id: Uuid, payload: UpdateCategoryPayload) -> Result<Category, CategoryError> {
         // Chỉ admin mới có quyền sửa category
-        if claims.role != "admin" { 
+        if claims.role != Role::Admin { 
             return Err(CategoryError::Forbidden); 
         }
 
@@ -63,7 +59,7 @@ impl CategoryService {
 
     pub async fn delete_category(&self, claims: &Claims, id: Uuid) -> Result<(), CategoryError> {
         // Chỉ admin mới có quyền xóa category
-        if claims.role != "admin" { 
+        if claims.role != Role::Admin { 
             return Err(CategoryError::Forbidden); 
         }
 
