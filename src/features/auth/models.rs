@@ -1,9 +1,15 @@
 use serde::{Deserialize, Serialize};
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+#[serde(rename_all = "lowercase")] 
+pub enum Role {
+    Admin,
+    User,
+}
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct Claims {
     pub sub: String,
-    pub role: String,
+    pub role: Role,
     pub exp: usize,
     pub iat: usize,
 }
@@ -27,7 +33,7 @@ pub struct UserInfo {
     pub id: String,
     pub username: String,
     pub display_name: Option<String>,
-    pub role: String,
+    pub role: Role,
     pub status: String,
 }
 

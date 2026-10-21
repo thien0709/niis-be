@@ -1,22 +1,15 @@
 use std::sync::Arc;
-use bcrypt::{DEFAULT_COST, hash, verify};
+use crate::utils::hash::{hash_password, verify_password}; 
+use crate::core::error::RepositoryError;
 
 use super::repository::AuthRepository;
-use super::models::{AuthResponse, LoginPayload, RegisterPayload, UserInfo};
+use super::models::{ AuthResponse, LoginPayload, RegisterPayload, UserInfo, Role };
 use super::jwt;
+use super::error::AuthError;
 
 #[derive(Clone)]
 pub struct AuthService {
     repo: Arc<dyn AuthRepository>,
-}
-
-#[derive(Debug)]
-pub enum AuthError {
-    InvalidCredentials,
-    UserBlocked,
-    UserExists,
-    PasswordMismatch, 
-    InternalError,
 }
 
 impl AuthService {
@@ -24,83 +17,96 @@ impl AuthService {
         Self { repo }
     }
 
-    pub async fn register(&self, payload: RegisterPayload) -> Result<AuthResponse, AuthError> {
-        // 1. Kiểm tra mật khẩu nhập lại có trùng khớp không
+    pub async fn register(&self, payload: RegisterPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
         if payload.password != payload.confirm_password {
             return Err(AuthError::PasswordMismatch);
         }
 
-        // 2. Mã hóa mật khẩu bằng bcrypt
-        let hashed_password = hash(&payload.password, DEFAULT_COST)
-            .map_err(|_| AuthError::InternalError)?;
-
-        // 3. Gọi repository lưu user và thông tin đăng nhập vào Database
-        let user_record = self.repo
-            .create_user(
-                &payload.username, 
-                payload.display_name.as_deref(), 
-                &hashed_password
-            )
+        let hashed_password = hash_password(payload.password.clone())
             .await
-            .map_err(|e| {
-                eprintln!("🔥 LỖI TỪ REPOSITORY TRẢ VỀ SERVICE: {:?}", e);
-                AuthError::UserExists
-            })?;
-
-        // 4. Tạo JWT Token
-        let token = jwt::create_jwt(&user_record.id.to_string(), &user_record.role)
             .map_err(|_| AuthError::InternalError)?;
 
-        // 5. Trả về AuthResponse
+        // BẮT LỖI RÕ RÀNG BẰNG MATCH VÀ BÓC TÁCH BIẾN msg
+        let user_record = match self.repo.create_user(&payload.username, payload.display_name.as_deref(), &hashed_password).await {
+            Ok(record) => record,
+            // Nếu đúng là lỗi trùng lặp dữ liệu -> Báo UserExists (HTTP 409)
+            Err(RepositoryError::DuplicateRecord) => return Err(AuthError::UserExists),
+            // Bóc tách trực tiếp chuỗi lỗi ra qua biến msg để sử dụng
+            Err(RepositoryError::Unknown(msg)) => {
+                tracing::error!("Lỗi không xác định từ DB khi đăng ký user: {}", msg);
+                return Err(AuthError::InternalError);
+            }
+            // Các lỗi hạ tầng còn lại (ConnectionFailed, NotFound, v.v.)
+            Err(e) => {
+                tracing::error!("Lỗi cơ sở dữ liệu khác khi đăng ký user: {:?}", e);
+                return Err(AuthError::InternalError);
+            }
+        };
+
+        let user_role = match user_record.role.as_str() {
+            "admin" => Role::Admin,
+            _ => Role::User,
+        };
+
+        let token = jwt::create_jwt(&user_record.id.to_string(), user_role.clone(), jwt_secret)
+            .map_err(|_| AuthError::InternalError)?;
+
         Ok(AuthResponse {
             token,
             user: UserInfo {
                 id: user_record.id.to_string(),
                 username: payload.username,
                 display_name: user_record.display_name,
-                role: user_record.role,
+                role: user_role,
                 status: user_record.status,
             },
         })
     }
 
-    pub async fn login(&self, payload: LoginPayload) -> Result<AuthResponse, AuthError> {
-        // 1. Tìm user theo username
-        let user_opt = self.repo
-            .get_user_by_username(&payload.username)
-            .await
-            .map_err(|_| AuthError::InternalError)?;
+    pub async fn login(&self, payload: LoginPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
+        // BẮT LỖI RÕ RÀNG BẰNG MATCH
+        let user_opt = match self.repo.get_user_by_username(&payload.username).await {
+            Ok(record) => record,
+            Err(e) => {
+                tracing::error!("Lỗi DB khi lấy thông tin user: {:?}", e);
+                return Err(AuthError::InternalError);
+            }
+        };
 
         let user = match user_opt {
             Some(u) => u,
             None => return Err(AuthError::InvalidCredentials),
         };
 
-        // 2. Kiểm tra xem tài khoản có bị khóa không
+        let user_role = match user.role.as_str() {
+            "admin" => Role::Admin,
+            _ => Role::User,
+        };
+
         if user.status == "blocked" {
             return Err(AuthError::UserBlocked);
         }
 
-        // 3. Kiểm tra tính hợp lệ của mật khẩu
         let hash_in_db = user.password_hash.unwrap_or_default();
-        let is_valid = verify(&payload.password, &hash_in_db).unwrap_or(false);
+        
+        let is_valid = verify_password(payload.password.clone(), hash_in_db)
+            .await
+            .map_err(|_| AuthError::InternalError)?;
 
         if !is_valid {
             return Err(AuthError::InvalidCredentials);
         }
 
-        // 4. Tạo JWT Token
-        let token = jwt::create_jwt(&user.id.to_string(), &user.role)
+        let token = jwt::create_jwt(&user.id.to_string(), user_role.clone(), jwt_secret)
             .map_err(|_| AuthError::InternalError)?;
 
-        // 5. Trả về AuthResponse kèm tên hiển thị
         Ok(AuthResponse {
             token,
             user: UserInfo {
                 id: user.id.to_string(),
                 username: payload.username,
                 display_name: user.display_name,
-                role: user.role,
+                role: user_role,
                 status: user.status,
             },
         })
