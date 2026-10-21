@@ -1,16 +1,17 @@
 use async_trait::async_trait;
 use sqlx::PgPool;
 use uuid::Uuid;
+use crate::core::error::RepositoryError;
 use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 
 #[async_trait]
 pub trait PostRepository: Send + Sync {
-    async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, String>;
-    async fn get_all(&self) -> Result<Vec<Post>, String>;
-    async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, String>;
-    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, String>;
-    async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, String>;
-    async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, String>;
+    async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError>;
+    async fn get_all(&self) -> Result<Vec<Post>, RepositoryError>;
+    async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, RepositoryError>;
+    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, RepositoryError>;
+    async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, RepositoryError>;
+    async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, RepositoryError>;
 }
 
 pub struct PostgresPostRepository {
@@ -19,8 +20,8 @@ pub struct PostgresPostRepository {
 
 #[async_trait]
 impl PostRepository for PostgresPostRepository {
-    async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, String> {
-        sqlx::query_as!(
+    async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError> {
+        let post = sqlx::query_as!(
             Post,
             r#"
             WITH inserted AS (
@@ -28,9 +29,9 @@ impl PostRepository for PostgresPostRepository {
                 VALUES ($1, $2, $3, $4, $5, $6, $7)
                 RETURNING *
             )
-            SELECT i.id, i.author_id, i.category_id, i.title, i.slug, i.content_markdown, 
-                   i.cover_image_url, i.published, i.created_at, i.updated_at, 
-                   i.like_count, i.comment_count, i.save_count,
+            SELECT i.id, i.author_id, i.category_id, i.title, i.slug, i.content_markdown,
+                    i.cover_image_url, i.published, i.created_at, i.updated_at,
+                    i.like_count, i.comment_count, i.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM inserted i 
             LEFT JOIN users u ON i.author_id = u.id
@@ -38,17 +39,18 @@ impl PostRepository for PostgresPostRepository {
             author_id, payload.category_id, payload.title, slug, payload.content_markdown, payload.cover_image_url, false
         )
         .fetch_one(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        .await?;
+
+        Ok(post)
     }
 
-    async fn get_all(&self) -> Result<Vec<Post>, String> {
-        sqlx::query_as!(
+    async fn get_all(&self) -> Result<Vec<Post>, RepositoryError> {
+        let posts = sqlx::query_as!(
             Post,
             r#"
-            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown, 
-                   p.cover_image_url, p.published, p.created_at, p.updated_at, 
-                   p.like_count, p.comment_count, p.save_count,
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,
+                    p.cover_image_url, p.published, p.created_at, p.updated_at,
+                    p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
@@ -56,17 +58,18 @@ impl PostRepository for PostgresPostRepository {
             "#
         )
         .fetch_all(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        .await?;
+
+        Ok(posts)
     }
 
-    async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, String> {
-        sqlx::query_as!(
+    async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, RepositoryError> {
+        let post = sqlx::query_as!(
             Post,
             r#"
-            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown, 
-                   p.cover_image_url, p.published, p.created_at, p.updated_at, 
-                   p.like_count, p.comment_count, p.save_count,
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,
+                    p.cover_image_url, p.published, p.created_at, p.updated_at,
+                    p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
@@ -75,17 +78,18 @@ impl PostRepository for PostgresPostRepository {
             slug
         )
         .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        .await?;
+
+        Ok(post)
     }
 
-    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, String> {
-        sqlx::query_as!(
+    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, RepositoryError> {
+        let posts = sqlx::query_as!(
             Post,
             r#"
-            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown, 
-                   p.cover_image_url, p.published, p.created_at, p.updated_at, 
-                   p.like_count, p.comment_count, p.save_count,
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,
+                    p.cover_image_url, p.published, p.created_at, p.updated_at,
+                    p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
@@ -95,46 +99,47 @@ impl PostRepository for PostgresPostRepository {
             category_id
         )
         .fetch_all(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        .await?;
+
+        Ok(posts)
     }
 
-    async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, String> {
-        sqlx::query_as!(
+    async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, RepositoryError> {
+        let post = sqlx::query_as!(
             Post,
             r#"
             WITH updated AS (
                 UPDATE posts 
-                SET category_id = COALESCE($1, category_id), 
-                    title = COALESCE($2, title), 
-                    slug = COALESCE($3, slug), 
-                    content_markdown = COALESCE($4, content_markdown), 
-                    cover_image_url = COALESCE($5, cover_image_url), 
-                    published = COALESCE($6, published), 
+                SET category_id = COALESCE($1, category_id),
+                    title = COALESCE($2, title),
+                    slug = COALESCE($3, slug),
+                    content_markdown = COALESCE($4, content_markdown),
+                    cover_image_url = COALESCE($5, cover_image_url),
+                    published = COALESCE($6, published),
                     updated_at = NOW()
                 WHERE id = $7 AND author_id = $8 
                 RETURNING *
             )
-            SELECT up.id, up.author_id, up.category_id, up.title, up.slug, up.content_markdown, 
-                   up.cover_image_url, up.published, up.created_at, up.updated_at, 
-                   up.like_count, up.comment_count, up.save_count,
+            SELECT up.id, up.author_id, up.category_id, up.title, up.slug, up.content_markdown,
+                    up.cover_image_url, up.published, up.created_at, up.updated_at,
+                    up.like_count, up.comment_count, up.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM updated up 
             LEFT JOIN users u ON up.author_id = u.id
             "#,
-            payload.category_id, payload.title, new_slug, payload.content_markdown, payload.cover_image_url, payload.published, post_id, author_id   
+            payload.category_id, payload.title, new_slug, payload.content_markdown, payload.cover_image_url, payload.published, post_id, author_id
         )
         .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| e.to_string())
+        .await?;
+
+        Ok(post)
     }
 
-    async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, String> {
+    async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, RepositoryError> {
         let result = sqlx::query!("DELETE FROM posts WHERE id = $1 AND author_id = $2", post_id, author_id)
             .execute(&self.pool)
-            .await
-            .map_err(|e| e.to_string())?;
-            
+            .await?;
+
         Ok(result.rows_affected())
     }
 }

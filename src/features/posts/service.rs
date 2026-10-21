@@ -4,17 +4,11 @@ use slug::slugify;
 use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 use super::repository::PostRepository;
 use crate::features::auth::Claims;
+use super::error::PostError;
 
 #[derive(Clone)]
 pub struct PostService {
     repo: Arc<dyn PostRepository>,
-}
-
-#[derive(Debug)]
-pub enum PostError {
-    InvalidToken,
-    NotFound,
-    InternalError,
 }
 
 impl PostService {
