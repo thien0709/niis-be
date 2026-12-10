@@ -4,6 +4,8 @@ use crate::core::error::AppError;
 pub enum PostError {
     InvalidToken,
     NotFound,
+    DuplicateSlug,
+    InvalidCategory,
     InternalError,
 }
 
@@ -12,6 +14,8 @@ impl From<PostError> for AppError {
         match err {
             PostError::InvalidToken => AppError::Unauthorized("Invalid or missing token".to_string()),
             PostError::NotFound => AppError::NotFound("Post not found".to_string()),
+            PostError::DuplicateSlug => AppError::Conflict("A post with this title/slug already exists".to_string()),
+            PostError::InvalidCategory => AppError::BadRequest("Category does not exist".to_string()),
             PostError::InternalError => AppError::InternalServerError,
         }
     }

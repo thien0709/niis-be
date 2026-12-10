@@ -3,6 +3,7 @@ use uuid::Uuid;
 use slug::slugify;
 use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 use super::repository::PostRepository;
+use crate::core::error::RepositoryError;
 use crate::features::auth::Claims;
 use super::error::PostError;
 
@@ -20,15 +21,25 @@ impl PostService {
         let author_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
         let slug = slugify(&payload.title);
 
-        self.repo.create(author_id, &slug, &payload).await.map_err(|e| {
-            eprintln!("🔥 Lỗi tạo Post trong DB: {:?}", e);
-            PostError::InternalError
+        self.repo.create(author_id, &slug, &payload).await.map_err(|e| match e {
+            RepositoryError::DuplicateRecord => PostError::DuplicateSlug,
+            RepositoryError::ForeignKeyViolation(constraint) => {
+                if constraint.as_deref().is_some_and(|c| c.contains("author")) {
+                    PostError::InvalidToken
+                } else {
+                    PostError::InvalidCategory
+                }
+            }
+            other => {
+                tracing::error!("Failed to create post in DB: {:?}", other);
+                PostError::InternalError
+            }
         })
     }
 
     pub async fn get_all_posts(&self) -> Result<Vec<Post>, PostError> {
         self.repo.get_all().await.map_err(|e| {
-            eprintln!("🔥 Lỗi lấy danh sách Posts từ DB: {:?}", e);
+            tracing::error!("Failed to fetch posts from DB: {:?}", e);
             PostError::InternalError
         })
     }
@@ -38,7 +49,7 @@ impl PostService {
             Ok(Some(post)) => Ok(post),
             Ok(None) => Err(PostError::NotFound),
             Err(e) => {
-                eprintln!("🔥 Lỗi lấy Post theo slug từ DB: {:?}", e);
+                tracing::error!("Failed to fetch post by slug from DB: {:?}", e);
                 Err(PostError::InternalError)
             }
         }
@@ -46,7 +57,7 @@ impl PostService {
 
     pub async fn get_posts_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, PostError> {
         self.repo.get_by_category(category_id).await.map_err(|e| {
-            eprintln!("🔥 Lỗi lấy Posts theo Category từ DB: {:?}", e);
+            tracing::error!("Failed to fetch posts by category from DB: {:?}", e);
             PostError::InternalError
         })
     }
@@ -58,8 +69,10 @@ impl PostService {
         match self.repo.update(post_id, author_id, &payload, new_slug).await {
             Ok(Some(post)) => Ok(post),
             Ok(None) => Err(PostError::NotFound),
+            Err(RepositoryError::DuplicateRecord) => Err(PostError::DuplicateSlug),
+            Err(RepositoryError::ForeignKeyViolation(_)) => Err(PostError::InvalidCategory),
             Err(e) => {
-                eprintln!("🔥 Lỗi cập nhật Post trong DB: {:?}", e);
+                tracing::error!("Failed to update post in DB: {:?}", e);
                 Err(PostError::InternalError)
             }
         }
@@ -72,7 +85,7 @@ impl PostService {
             Ok(0) => Err(PostError::NotFound),
             Ok(_) => Ok(()),
             Err(e) => {
-                eprintln!("🔥 Lỗi xóa Post trong DB: {:?}", e);
+                tracing::error!("Failed to delete post in DB: {:?}", e);
                 Err(PostError::InternalError)
             }
         }

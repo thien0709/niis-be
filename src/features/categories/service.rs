@@ -3,6 +3,7 @@ use uuid::Uuid;
 use slug::slugify;
 use super::models::{Category, CreateCategoryPayload, UpdateCategoryPayload};
 use super::repository::CategoryRepository;
+use crate::core::error::RepositoryError;
 use crate::features::auth::Claims;
 use super::error::CategoryError;
 use crate::features::auth::models::Role;
@@ -26,15 +27,18 @@ impl CategoryService {
 
         let slug = slugify(&payload.name);
         
-        self.repo.create(&payload, &slug).await.map_err(|e| {
-            eprintln!("🔥 Lỗi tạo Category trong DB: {:?}", e);
-            CategoryError::InternalError
+        self.repo.create(&payload, &slug).await.map_err(|e| match e {
+            RepositoryError::DuplicateRecord => CategoryError::AlreadyExists,
+            other => {
+                tracing::error!("Failed to create category in DB: {:?}", other);
+                CategoryError::InternalError
+            }
         })
     }
 
     pub async fn get_categories(&self) -> Result<Vec<Category>, CategoryError> {
         self.repo.get_all().await.map_err(|e| {
-            eprintln!("🔥 Lỗi lấy danh sách Category từ DB: {:?}", e);
+            tracing::error!("Failed to fetch categories from DB: {:?}", e);
             CategoryError::InternalError
         })
     }
@@ -50,8 +54,9 @@ impl CategoryService {
         match self.repo.update(id, &payload, new_slug.as_ref()).await {
             Ok(Some(cat)) => Ok(cat),
             Ok(None) => Err(CategoryError::NotFound),
+            Err(RepositoryError::DuplicateRecord) => Err(CategoryError::AlreadyExists),
             Err(e) => {
-                eprintln!("🔥 Lỗi cập nhật Category trong DB: {:?}", e);
+                tracing::error!("Failed to update category in DB: {:?}", e);
                 Err(CategoryError::InternalError)
             }
         }
@@ -67,7 +72,7 @@ impl CategoryService {
             Ok(0) => Err(CategoryError::NotFound),
             Ok(_) => Ok(()),
             Err(e) => {
-                eprintln!("🔥 Lỗi xóa Category trong DB: {:?}", e);
+                tracing::error!("Failed to delete category in DB: {:?}", e);
                 Err(CategoryError::InternalError)
             }
         }

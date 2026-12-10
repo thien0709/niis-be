@@ -1,9 +1,12 @@
+use axum::http::{HeaderValue, Method, header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE}};
 use axum::Router;
 use axum::routing::{get, patch, post};
 use dotenvy::dotenv;
 use sqlx::postgres::PgPoolOptions;
 use std::env;
-use std::sync::Arc;                          
+use std::sync::Arc;
+use tower_http::cors::{AllowOrigin, CorsLayer};
+use tower_http::trace::TraceLayer;
 
 mod core;
 mod features;
@@ -25,6 +28,8 @@ use crate::core::state::{AppState, AppConfig};
 #[tokio::main]
 async fn main() -> Result<(), sqlx::Error> {
     dotenv().ok();
+    tracing_subscriber::fmt::init();
+
     // Load configuration from environment variables
     let config = AppConfig {
         jwt_secret: env::var("JWT_SECRET").expect("JWT_SECRET must be set"),
@@ -36,9 +41,9 @@ async fn main() -> Result<(), sqlx::Error> {
         .connect(&database_url)
         .await?;
 
-    println!(" Connected to database!");
+    tracing::info!("Connected to database");
 
-let app_state = Arc::new(AppState {
+    let app_state = Arc::new(AppState {
         config,
         category_service: create_category_service(&pool),
         post_service: create_post_service(&pool),
@@ -57,12 +62,33 @@ let app_state = Arc::new(AppState {
         )
         .route("/categories/{id}/posts", get(get_posts_by_category));
 
+    let cors_origins: Vec<HeaderValue> = env::var("CORS_ORIGINS")
+        .unwrap_or_else(|_| "http://localhost:3000".to_string())
+        .split(',')
+        .filter_map(|origin| origin.trim().parse::<HeaderValue>().ok())
+        .collect();
+
+    let cors = CorsLayer::new()
+        .allow_origin(AllowOrigin::list(cors_origins))
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PATCH,
+            Method::PUT,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([AUTHORIZATION, CONTENT_TYPE, ACCEPT])
+        .allow_credentials(true);
+
     let app = Router::new()
         .nest("/api/v1", api_routes)
+        .layer(TraceLayer::new_for_http())
+        .layer(cors)
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await.unwrap();
-    println!("🚀 Server running on http://localhost:8080");
+    tracing::info!("Server running on http://localhost:8080");
     axum::serve(listener, app).await.unwrap();
 
     Ok(())

@@ -18,6 +18,7 @@ pub enum AppError {
 #[derive(Debug)]
 pub enum RepositoryError {
     DuplicateRecord,
+    ForeignKeyViolation(Option<String>),
     NotFound,
     ConnectionFailed,
     Unknown(String),
@@ -30,6 +31,9 @@ impl From<sqlx::Error> for RepositoryError {
         match err {
             sqlx::Error::Database(db_err) if db_err.is_unique_violation() => {
                 RepositoryError::DuplicateRecord
+            }
+            sqlx::Error::Database(db_err) if db_err.is_foreign_key_violation() => {
+                RepositoryError::ForeignKeyViolation(db_err.constraint().map(str::to_string))
             }
             sqlx::Error::RowNotFound => RepositoryError::NotFound,
             sqlx::Error::PoolTimedOut | sqlx::Error::Io(_) => {
