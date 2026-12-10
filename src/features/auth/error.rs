@@ -6,6 +6,7 @@ pub enum AuthError {
     UserBlocked,
     UserExists,
     PasswordMismatch,
+    ValidationError(String),
     InternalError,
 }
 
@@ -16,6 +17,7 @@ impl From<AuthError> for AppError {
             AuthError::UserBlocked => AppError::Forbidden("User account is blocked".to_string()),
             AuthError::UserExists => AppError::Conflict("Username already exists".to_string()),
             AuthError::PasswordMismatch => AppError::BadRequest("Passwords do not match".to_string()),
+            AuthError::ValidationError(msg) => AppError::BadRequest(msg),
             AuthError::InternalError => AppError::InternalServerError,
         }
     }

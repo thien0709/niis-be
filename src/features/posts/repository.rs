@@ -7,9 +7,9 @@ use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 #[async_trait]
 pub trait PostRepository: Send + Sync {
     async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError>;
-    async fn get_all(&self) -> Result<Vec<Post>, RepositoryError>;
+    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError>;
     async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, RepositoryError>;
-    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, RepositoryError>;
+    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError>;
     async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, RepositoryError>;
     async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, RepositoryError>;
 }
@@ -44,7 +44,13 @@ impl PostRepository for PostgresPostRepository {
         Ok(post)
     }
 
-    async fn get_all(&self) -> Result<Vec<Post>, RepositoryError> {
+    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError> {
+        let total = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) as "count!" FROM posts WHERE published = true"#
+        )
+        .fetch_one(&self.pool)
+        .await?;
+
         let posts = sqlx::query_as!(
             Post,
             r#"
@@ -54,13 +60,17 @@ impl PostRepository for PostgresPostRepository {
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
+            WHERE p.published = true
             ORDER BY p.created_at DESC
-            "#
+            LIMIT $1 OFFSET $2
+            "#,
+            limit,
+            offset
         )
         .fetch_all(&self.pool)
         .await?;
 
-        Ok(posts)
+        Ok((posts, total))
     }
 
     async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, RepositoryError> {
@@ -73,7 +83,7 @@ impl PostRepository for PostgresPostRepository {
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
-            WHERE p.slug = $1
+            WHERE p.slug = $1 AND p.published = true
             "#,
             slug
         )
@@ -83,7 +93,14 @@ impl PostRepository for PostgresPostRepository {
         Ok(post)
     }
 
-    async fn get_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, RepositoryError> {
+    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError> {
+        let total = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) as "count!" FROM posts WHERE category_id = $1 AND published = true"#,
+            category_id
+        )
+        .fetch_one(&self.pool)
+        .await?;
+
         let posts = sqlx::query_as!(
             Post,
             r#"
@@ -93,15 +110,18 @@ impl PostRepository for PostgresPostRepository {
                    COALESCE(u.display_name, u.username) as "author_name!"
             FROM posts p 
             LEFT JOIN users u ON p.author_id = u.id 
-            WHERE p.category_id = $1 
+            WHERE p.category_id = $1 AND p.published = true
             ORDER BY p.created_at DESC
+            LIMIT $2 OFFSET $3
             "#,
-            category_id
+            category_id,
+            limit,
+            offset
         )
         .fetch_all(&self.pool)
         .await?;
 
-        Ok(posts)
+        Ok((posts, total))
     }
 
     async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, RepositoryError> {

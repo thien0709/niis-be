@@ -6,6 +6,7 @@ pub enum PostError {
     NotFound,
     DuplicateSlug,
     InvalidCategory,
+    ValidationError(String),
     InternalError,
 }
 
@@ -16,6 +17,7 @@ impl From<PostError> for AppError {
             PostError::NotFound => AppError::NotFound("Post not found".to_string()),
             PostError::DuplicateSlug => AppError::Conflict("A post with this title/slug already exists".to_string()),
             PostError::InvalidCategory => AppError::BadRequest("Category does not exist".to_string()),
+            PostError::ValidationError(msg) => AppError::BadRequest(msg),
             PostError::InternalError => AppError::InternalServerError,
         }
     }

@@ -19,11 +19,14 @@ impl CategoryService {
         Self { repo }
     }
 
-    pub async fn create_category(&self, claims: &Claims, payload: CreateCategoryPayload) -> Result<Category, CategoryError> {
+    pub async fn create_category(&self, claims: &Claims, mut payload: CreateCategoryPayload) -> Result<Category, CategoryError> {
         // Chỉ admin mới có quyền tạo category
         if claims.role != Role::Admin { 
             return Err(CategoryError::Forbidden); 
         }
+
+        payload.validate().map_err(CategoryError::ValidationError)?;
+        payload.name = payload.name.trim().to_string();
 
         let slug = slugify(&payload.name);
         
@@ -43,11 +46,14 @@ impl CategoryService {
         })
     }
 
-    pub async fn update_category(&self, claims: &Claims, id: Uuid, payload: UpdateCategoryPayload) -> Result<Category, CategoryError> {
+    pub async fn update_category(&self, claims: &Claims, id: Uuid, mut payload: UpdateCategoryPayload) -> Result<Category, CategoryError> {
         // Chỉ admin mới có quyền sửa category
         if claims.role != Role::Admin { 
             return Err(CategoryError::Forbidden); 
         }
+
+        payload.validate().map_err(CategoryError::ValidationError)?;
+        payload.name = payload.name.map(|n| n.trim().to_string());
 
         let new_slug = payload.name.as_ref().map(|n| slugify(n));
 

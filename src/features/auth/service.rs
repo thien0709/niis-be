@@ -17,7 +17,11 @@ impl AuthService {
         Self { repo }
     }
 
-    pub async fn register(&self, payload: RegisterPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
+    pub async fn register(&self, mut payload: RegisterPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
+        payload.validate().map_err(AuthError::ValidationError)?;
+        payload.username = payload.username.trim().to_string();
+        payload.display_name = payload.display_name.map(|d| d.trim().to_string()).filter(|d| !d.is_empty());
+
         if payload.password != payload.confirm_password {
             return Err(AuthError::PasswordMismatch);
         }
@@ -63,7 +67,10 @@ impl AuthService {
         })
     }
 
-    pub async fn login(&self, payload: LoginPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
+    pub async fn login(&self, mut payload: LoginPayload, jwt_secret: &str) -> Result<AuthResponse, AuthError> {
+        payload.validate().map_err(AuthError::ValidationError)?;
+        payload.username = payload.username.trim().to_string();
+
         // BẮT LỖI RÕ RÀNG BẰNG MATCH
         let user_opt = match self.repo.get_user_by_username(&payload.username).await {
             Ok(record) => record,

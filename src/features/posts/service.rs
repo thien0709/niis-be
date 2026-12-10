@@ -4,6 +4,7 @@ use slug::slugify;
 use super::models::{Post, CreatePostPayload, UpdatePostPayload};
 use super::repository::PostRepository;
 use crate::core::error::RepositoryError;
+use crate::core::pagination::{PaginatedResponse, PaginationQuery};
 use crate::features::auth::Claims;
 use super::error::PostError;
 
@@ -17,7 +18,10 @@ impl PostService {
         Self { repo }
     }
 
-    pub async fn create_post(&self, claims: &Claims, payload: CreatePostPayload) -> Result<Post, PostError> {
+    pub async fn create_post(&self, claims: &Claims, mut payload: CreatePostPayload) -> Result<Post, PostError> {
+        payload.validate().map_err(PostError::ValidationError)?;
+        payload.title = payload.title.trim().to_string();
+
         let author_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
         let slug = slugify(&payload.title);
 
@@ -37,11 +41,14 @@ impl PostService {
         })
     }
 
-    pub async fn get_all_posts(&self) -> Result<Vec<Post>, PostError> {
-        self.repo.get_all().await.map_err(|e| {
+    pub async fn get_all_posts(&self, pagination: &PaginationQuery) -> Result<PaginatedResponse<Post>, PostError> {
+        let (page, limit, sql_limit, sql_offset) = pagination.normalized();
+        let (posts, total) = self.repo.get_all(sql_limit, sql_offset).await.map_err(|e| {
             tracing::error!("Failed to fetch posts from DB: {:?}", e);
             PostError::InternalError
-        })
+        })?;
+
+        Ok(PaginatedResponse::new(posts, total, page, limit))
     }
 
     pub async fn get_post_by_slug(&self, slug: &str) -> Result<Post, PostError> {
@@ -55,14 +62,28 @@ impl PostService {
         }
     }
 
-    pub async fn get_posts_by_category(&self, category_id: Uuid) -> Result<Vec<Post>, PostError> {
-        self.repo.get_by_category(category_id).await.map_err(|e| {
-            tracing::error!("Failed to fetch posts by category from DB: {:?}", e);
-            PostError::InternalError
-        })
+    pub async fn get_posts_by_category(
+        &self,
+        category_id: Uuid,
+        pagination: &PaginationQuery,
+    ) -> Result<PaginatedResponse<Post>, PostError> {
+        let (page, limit, sql_limit, sql_offset) = pagination.normalized();
+        let (posts, total) = self
+            .repo
+            .get_by_category(category_id, sql_limit, sql_offset)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch posts by category from DB: {:?}", e);
+                PostError::InternalError
+            })?;
+
+        Ok(PaginatedResponse::new(posts, total, page, limit))
     }
 
-    pub async fn edit_post(&self, claims: &Claims, post_id: Uuid, payload: UpdatePostPayload) -> Result<Post, PostError> {
+    pub async fn edit_post(&self, claims: &Claims, post_id: Uuid, mut payload: UpdatePostPayload) -> Result<Post, PostError> {
+        payload.validate().map_err(PostError::ValidationError)?;
+        payload.title = payload.title.map(|t| t.trim().to_string());
+
         let author_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
         let new_slug = payload.title.as_ref().map(|t| slugify(t));
 

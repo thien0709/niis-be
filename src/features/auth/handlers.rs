@@ -1,13 +1,14 @@
-use axum::{Json, extract::State, http::StatusCode};
+use axum::{extract::State, http::StatusCode};
 use std::sync::Arc;
 use super::models::{AuthResponse, LoginPayload, RegisterPayload};
-use crate::core::state::AppState;
 use crate::core::error::AppError;
-use crate::core::response::ApiResponse; // Import ApiResponse
+use crate::core::extractors::AppJson;
+use crate::core::response::ApiResponse;
+use crate::core::state::AppState;
 
 pub async fn register(
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<RegisterPayload>,
+    AppJson(payload): AppJson<RegisterPayload>,
 ) -> Result<(StatusCode, ApiResponse<AuthResponse>), AppError> {
     let response = state
         .auth_service
@@ -19,7 +20,7 @@ pub async fn register(
 
 pub async fn login(
     State(state): State<Arc<AppState>>,
-    Json(payload): Json<LoginPayload>,
+    AppJson(payload): AppJson<LoginPayload>,
 ) -> Result<ApiResponse<AuthResponse>, AppError> {
     let response = state
         .auth_service

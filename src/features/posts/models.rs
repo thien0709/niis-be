@@ -28,6 +28,19 @@ pub struct CreatePostPayload {
     pub category_id: Option<Uuid>,
 }
 
+impl CreatePostPayload {
+    pub fn validate(&self) -> Result<(), String> {
+        let title = self.title.trim();
+        if title.is_empty() || title.len() > 255 {
+            return Err("Title must be between 1 and 255 characters".to_string());
+        }
+        if self.content_markdown.trim().is_empty() {
+            return Err("Content is required".to_string());
+        }
+        Ok(())
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct UpdatePostPayload {
     pub title: Option<String>,
@@ -35,4 +48,21 @@ pub struct UpdatePostPayload {
     pub category_id: Option<Uuid>,
     pub cover_image_url: Option<String>,
     pub published: Option<bool>,
+}
+
+impl UpdatePostPayload {
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(ref title) = self.title {
+            let trimmed = title.trim();
+            if trimmed.is_empty() || trimmed.len() > 255 {
+                return Err("Title must be between 1 and 255 characters".to_string());
+            }
+        }
+        if let Some(ref content) = self.content_markdown {
+            if content.trim().is_empty() {
+                return Err("Content cannot be empty".to_string());
+            }
+        }
+        Ok(())
+    }
 }
