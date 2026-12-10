@@ -2,14 +2,15 @@ use async_trait::async_trait;
 use sqlx::PgPool;
 use uuid::Uuid;
 use crate::core::error::RepositoryError;
-use super::models::{Post, CreatePostPayload, UpdatePostPayload};
+use super::models::{CreatePostPayload, Post, PostSummary, UpdatePostPayload};
 
 #[async_trait]
 pub trait PostRepository: Send + Sync {
     async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError>;
-    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError>;
+    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
+    async fn get_by_author(&self, author_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
     async fn get_by_slug(&self, slug: &str) -> Result<Option<Post>, RepositoryError>;
-    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError>;
+    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
     async fn update(&self, post_id: Uuid, author_id: Uuid, payload: &UpdatePostPayload, new_slug: Option<String>) -> Result<Option<Post>, RepositoryError>;
     async fn delete(&self, post_id: Uuid, author_id: Uuid) -> Result<u64, RepositoryError>;
 }
@@ -44,7 +45,7 @@ impl PostRepository for PostgresPostRepository {
         Ok(post)
     }
 
-    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError> {
+    async fn get_all(&self, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
         let total = sqlx::query_scalar!(
             r#"SELECT COUNT(*) as "count!" FROM posts WHERE published = true"#
         )
@@ -52,9 +53,9 @@ impl PostRepository for PostgresPostRepository {
         .await?;
 
         let posts = sqlx::query_as!(
-            Post,
+            PostSummary,
             r#"
-            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"
@@ -64,6 +65,37 @@ impl PostRepository for PostgresPostRepository {
             ORDER BY p.created_at DESC
             LIMIT $1 OFFSET $2
             "#,
+            limit,
+            offset
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok((posts, total))
+    }
+
+    async fn get_by_author(&self, author_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+        let total = sqlx::query_scalar!(
+            r#"SELECT COUNT(*) as "count!" FROM posts WHERE author_id = $1"#,
+            author_id
+        )
+        .fetch_one(&self.pool)
+        .await?;
+
+        let posts = sqlx::query_as!(
+            PostSummary,
+            r#"
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,
+                    p.cover_image_url, p.published, p.created_at, p.updated_at,
+                    p.like_count, p.comment_count, p.save_count,
+                   COALESCE(u.display_name, u.username) as "author_name!"
+            FROM posts p
+            LEFT JOIN users u ON p.author_id = u.id
+            WHERE p.author_id = $1
+            ORDER BY p.updated_at DESC, p.created_at DESC
+            LIMIT $2 OFFSET $3
+            "#,
+            author_id,
             limit,
             offset
         )
@@ -93,7 +125,7 @@ impl PostRepository for PostgresPostRepository {
         Ok(post)
     }
 
-    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<Post>, i64), RepositoryError> {
+    async fn get_by_category(&self, category_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
         let total = sqlx::query_scalar!(
             r#"SELECT COUNT(*) as "count!" FROM posts WHERE category_id = $1 AND published = true"#,
             category_id
@@ -102,9 +134,9 @@ impl PostRepository for PostgresPostRepository {
         .await?;
 
         let posts = sqlx::query_as!(
-            Post,
+            PostSummary,
             r#"
-            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!"

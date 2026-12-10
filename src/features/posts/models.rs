@@ -17,7 +17,24 @@ pub struct Post {
     pub like_count: Option<i32>,
     pub comment_count: Option<i32>,
     pub save_count: Option<i32>,
-    pub author_name: String, 
+    pub author_name: String,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone, sqlx::FromRow)]
+pub struct PostSummary {
+    pub id: Uuid,
+    pub author_id: Uuid,
+    pub category_id: Option<Uuid>,
+    pub title: String,
+    pub slug: String,
+    pub cover_image_url: Option<String>,
+    pub published: Option<bool>,
+    pub created_at: Option<DateTime<Utc>>,
+    pub updated_at: Option<DateTime<Utc>>,
+    pub like_count: Option<i32>,
+    pub comment_count: Option<i32>,
+    pub save_count: Option<i32>,
+    pub author_name: String,
 }
 
 #[derive(Debug, Deserialize)]
