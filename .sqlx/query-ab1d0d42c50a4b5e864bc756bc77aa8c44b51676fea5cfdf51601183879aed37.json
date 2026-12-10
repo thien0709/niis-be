@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            WITH updated AS (\n                UPDATE posts \n                SET category_id = COALESCE($1, category_id), \n                    title = COALESCE($2, title), \n                    slug = COALESCE($3, slug), \n                    content_markdown = COALESCE($4, content_markdown), \n                    cover_image_url = COALESCE($5, cover_image_url), \n                    published = COALESCE($6, published), \n                    updated_at = NOW()\n                WHERE id = $7 AND author_id = $8 \n                RETURNING *\n            )\n            SELECT up.id, up.author_id, up.category_id, up.title, up.slug, up.content_markdown, \n                   up.cover_image_url, up.published, up.created_at, up.updated_at, \n                   up.like_count, up.comment_count, up.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\"\n            FROM updated up \n            LEFT JOIN users u ON up.author_id = u.id\n            ",
+  "query": "\n            WITH inserted AS (\n                INSERT INTO posts (author_id, category_id, title, slug, content_markdown, cover_image_url, published)\n                VALUES ($1, $2, $3, $4, $5, $6, $7)\n                RETURNING *\n            )\n            SELECT i.id, i.author_id, i.category_id, i.title, i.slug, i.content_markdown,\n                    i.cover_image_url, i.published, i.created_at, i.updated_at,\n                    i.like_count, i.comment_count, i.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\"\n            FROM inserted i \n            LEFT JOIN users u ON i.author_id = u.id\n            ",
   "describe": {
     "columns": [
       {
@@ -77,13 +77,12 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Varchar",
-        "Varchar",
-        "Text",
-        "Text",
-        "Bool",
         "Uuid",
-        "Uuid"
+        "Varchar",
+        "Varchar",
+        "Text",
+        "Text",
+        "Bool"
       ]
     },
     "nullable": [
@@ -103,5 +102,5 @@
       null
     ]
   },
-  "hash": "1f0eb3149429328573821eb5a093ae4c006707babe708dc9cf618831a0ce8756"
+  "hash": "ab1d0d42c50a4b5e864bc756bc77aa8c44b51676fea5cfdf51601183879aed37"
 }
