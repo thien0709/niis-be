@@ -1,36 +1,30 @@
 use axum::{
     extract::FromRequestParts,
-    http::{StatusCode, request::Parts, header::AUTHORIZATION},
+    http::{header::AUTHORIZATION, request::Parts},
 };
-use super::jwt;    
-use super::models::Claims; 
+use std::sync::Arc;
+use crate::core::error::AppError;
+use crate::core::state::AppState;
+use super::jwt;
+use super::models::Claims;
 
-impl<S> FromRequestParts<S> for Claims
-where
-    S: Send + Sync,
-{
-    type Rejection = StatusCode;
+impl FromRequestParts<Arc<AppState>> for Claims {
+    type Rejection = AppError;
 
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        // 1. Lấy Header Authorization
+    async fn from_request_parts(parts: &mut Parts, state: &Arc<AppState>) -> Result<Self, Self::Rejection> {
         let auth_header = parts
             .headers
             .get(AUTHORIZATION)
             .and_then(|value| value.to_str().ok())
-            .ok_or(StatusCode::UNAUTHORIZED)?;
+            .ok_or_else(|| AppError::Unauthorized("Missing Authorization header".to_string()))?;
 
-        // 2. Kiểm tra format "Bearer <token>"
-        if !auth_header.starts_with("Bearer ") {
-            return Err(StatusCode::UNAUTHORIZED);
-        }
+        let token = auth_header
+            .strip_prefix("Bearer ")
+            .ok_or_else(|| AppError::Unauthorized("Invalid Authorization header format".to_string()))?;
 
-        // 3. Cắt lấy phần token phía sau
-        let token = &auth_header[7..];
-
-        // 4. Giải mã và verify bằng jwt.rs
-        match jwt::verify_jwt(token) {
-            Ok(claims) => Ok(claims),
-            Err(_) => Err(StatusCode::UNAUTHORIZED),
-        }
+        // Trích xuất secret từ config và truyền vào
+        let secret = &state.config.jwt_secret;
+        jwt::verify_jwt(token, secret)
+            .map_err(|_| AppError::Unauthorized("Invalid or expired token".to_string()))
     }
 }

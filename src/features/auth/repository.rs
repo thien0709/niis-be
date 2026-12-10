@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use sqlx::PgPool;
 use uuid::Uuid;
+use crate::core::error::RepositoryError;
 
 pub struct UserLoginRecord {
     pub id: Uuid,
@@ -19,14 +20,8 @@ pub struct UserRegisterRecord {
 
 #[async_trait]
 pub trait AuthRepository: Send + Sync {
-    async fn create_user(
-        &self, 
-        username: &str, 
-        display_name: Option<&str>, 
-        password_hash: &str
-    ) -> Result<UserRegisterRecord, String>;
-    
-    async fn get_user_by_username(&self, username: &str) -> Result<Option<UserLoginRecord>, String>;
+    async fn create_user(&self, username: &str, display_name: Option<&str>, password_hash: &str) -> Result<UserRegisterRecord, RepositoryError>;
+    async fn get_user_by_username(&self, username: &str) -> Result<Option<UserLoginRecord>, RepositoryError>;
 }
 
 pub struct PostgresAuthRepository {
@@ -35,41 +30,24 @@ pub struct PostgresAuthRepository {
 
 #[async_trait]
 impl AuthRepository for PostgresAuthRepository {
-    async fn create_user(
-        &self, 
-        username: &str, 
-        display_name: Option<&str>, 
-        password_hash: &str
-    ) -> Result<UserRegisterRecord, String> {
-        // Mở transaction để đảm bảo lưu cả user và password_hash đồng thời
-        let mut tx = self.pool.begin().await.map_err(|e| format!("Lỗi bắt đầu transaction: {}", e))?;
+    async fn create_user(&self, username: &str, display_name: Option<&str>, password_hash: &str) -> Result<UserRegisterRecord, RepositoryError> {
+        let mut tx = self.pool.begin().await?; // Chỉ cần dấu ?
 
-        // 1. Thêm user mới vào bảng users (lấy cả display_name)
         let user_record = sqlx::query!(
             "INSERT INTO users (username, display_name) VALUES ($1, $2) RETURNING id, display_name, role, status",
-            username,
-            display_name
+            username, display_name
         )
         .fetch_one(&mut *tx)
-        .await
-        .map_err(|e| format!("Tài khoản đã tồn tại hoặc lỗi DB: {}", e))?;
+        .await?; 
 
-        // 2. Thêm mật khẩu vào bảng auth_identities
         sqlx::query!(
-            r#"
-            INSERT INTO auth_identities (user_id, provider, provider_user_id, password_hash) 
-            VALUES ($1, 'email', $2, $3)
-            "#,
-            user_record.id,
-            username,
-            password_hash
+            "INSERT INTO auth_identities (user_id, provider, provider_user_id, password_hash) VALUES ($1, 'email', $2, $3)",
+            user_record.id, username, password_hash
         )
         .execute(&mut *tx)
-        .await
-        .map_err(|e| format!("Lỗi lưu thông tin mật khẩu: {}", e))?;
+        .await?; // Chỉ cần dấu ?
 
-        // Commit transaction
-        tx.commit().await.map_err(|e| format!("Lỗi commit transaction: {}", e))?;
+        tx.commit().await?; // Chỉ cần dấu ?
 
         Ok(UserRegisterRecord {
             id: user_record.id,
@@ -79,20 +57,14 @@ impl AuthRepository for PostgresAuthRepository {
         })
     }
 
-    async fn get_user_by_username(&self, username: &str) -> Result<Option<UserLoginRecord>, String> {
+    async fn get_user_by_username(&self, username: &str) -> Result<Option<UserLoginRecord>, RepositoryError> {
         let record = sqlx::query_as!(
             UserLoginRecord,
-            r#"
-            SELECT u.id, u.display_name, u.role, u.status, ai.password_hash 
-            FROM users u 
-            JOIN auth_identities ai ON u.id = ai.user_id 
-            WHERE ai.provider = 'email' AND ai.provider_user_id = $1
-            "#,
+            "SELECT u.id, u.display_name, u.role, u.status, ai.password_hash FROM users u JOIN auth_identities ai ON u.id = ai.user_id WHERE ai.provider = 'email' AND ai.provider_user_id = $1",
             username
         )
         .fetch_optional(&self.pool)
-        .await
-        .map_err(|e| format!("Lỗi database: {}", e))?;
+        .await?; // Chỉ cần dấu ?
 
         Ok(record)
     }

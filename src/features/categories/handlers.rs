@@ -1,64 +1,45 @@
-use axum::{
-    Json,
-    extract::{Path, State},
-    http::StatusCode,
-};
+use axum::{extract::State, http::StatusCode};
+use std::sync::Arc;
 use uuid::Uuid;
 
 use super::models::{Category, CreateCategoryPayload, UpdateCategoryPayload};
-use super::service::CategoryError; 
+use crate::core::error::AppError;
+use crate::core::extractors::{AppJson, AppPath};
+use crate::core::response::ApiResponse;
+use crate::core::state::AppState;
 use crate::features::auth::Claims;
-use crate::state::AppState;
 
 pub async fn create_category(
-    State(state): State<AppState>,
-    claims: Claims, 
-    Json(payload): Json<CreateCategoryPayload>,
-) -> Result<Json<Category>, StatusCode> {
-    
-    match state.category_service.create_category(&claims, payload).await {
-        Ok(category) => Ok(Json(category)),
-        Err(CategoryError::Forbidden) => Err(StatusCode::FORBIDDEN),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppJson(payload): AppJson<CreateCategoryPayload>,
+) -> Result<(StatusCode, ApiResponse<Category>), AppError> {
+    let category = state.category_service.create_category(&claims, payload).await?;
+    Ok((StatusCode::CREATED, ApiResponse::success(category)))
 }
 
 pub async fn get_categories(
-    State(state): State<AppState>,
-) -> Result<Json<Vec<Category>>, StatusCode> {
-    
-    // API này là Public, không cần biến claims
-    match state.category_service.get_categories().await {
-        Ok(categories) => Ok(Json(categories)),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
+    State(state): State<Arc<AppState>>,
+) -> Result<ApiResponse<Vec<Category>>, AppError> {
+    let categories = state.category_service.get_categories().await?;
+    Ok(ApiResponse::success(categories))
 }
 
 pub async fn update_category(
-    State(state): State<AppState>,
-    claims: Claims, // Bắt buộc có token
-    Path(category_id): Path<Uuid>,
-    Json(payload): Json<UpdateCategoryPayload>,
-) -> Result<Json<Category>, StatusCode> {
-    
-    match state.category_service.update_category(&claims, category_id, payload).await {
-        Ok(category) => Ok(Json(category)),
-        Err(CategoryError::Forbidden) => Err(StatusCode::FORBIDDEN),
-        Err(CategoryError::NotFound) => Err(StatusCode::NOT_FOUND),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(category_id): AppPath<Uuid>,
+    AppJson(payload): AppJson<UpdateCategoryPayload>,
+) -> Result<ApiResponse<Category>, AppError> {
+    let category = state.category_service.update_category(&claims, category_id, payload).await?;
+    Ok(ApiResponse::success(category))
 }
 
 pub async fn delete_category(
-    State(state): State<AppState>,
-    claims: Claims, // Bắt buộc có token
-    Path(category_id): Path<Uuid>,
-) -> Result<StatusCode, StatusCode> {
-    
-    match state.category_service.delete_category(&claims, category_id).await {
-        Ok(_) => Ok(StatusCode::NO_CONTENT),
-        Err(CategoryError::Forbidden) => Err(StatusCode::FORBIDDEN),
-        Err(CategoryError::NotFound) => Err(StatusCode::NOT_FOUND),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
-    }
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(category_id): AppPath<Uuid>,
+) -> Result<StatusCode, AppError> {
+    state.category_service.delete_category(&claims, category_id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
