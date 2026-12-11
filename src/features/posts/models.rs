@@ -18,6 +18,7 @@ pub struct Post {
     pub comment_count: Option<i32>,
     pub save_count: Option<i32>,
     pub author_name: String,
+    pub author_username: String,
     pub is_liked: bool,
     pub is_saved: bool,
 }
@@ -37,6 +38,7 @@ pub struct PostSummary {
     pub comment_count: Option<i32>,
     pub save_count: Option<i32>,
     pub author_name: String,
+    pub author_username: String,
     pub is_liked: bool,
     pub is_saved: bool,
 }

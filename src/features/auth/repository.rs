@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 use crate::core::error::RepositoryError;
@@ -32,11 +33,24 @@ pub struct UserProfileRecord {
     pub status: String,
 }
 
+pub struct PublicUserRecord {
+    pub id: Uuid,
+    pub username: String,
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub bio: Option<String>,
+    pub role: String,
+    pub created_at: Option<DateTime<Utc>>,
+    pub post_count: i64,
+    pub total_likes: i64,
+}
+
 #[async_trait]
 pub trait AuthRepository: Send + Sync {
     async fn create_user(&self, username: &str, display_name: Option<&str>, password_hash: &str) -> Result<UserRegisterRecord, RepositoryError>;
     async fn get_user_by_username(&self, username: &str) -> Result<Option<UserLoginRecord>, RepositoryError>;
     async fn get_user_by_id(&self, user_id: Uuid) -> Result<Option<UserProfileRecord>, RepositoryError>;
+    async fn get_public_profile_by_username(&self, username: &str) -> Result<Option<PublicUserRecord>, RepositoryError>;
     async fn update_profile(
         &self,
         user_id: Uuid,
@@ -98,6 +112,26 @@ impl AuthRepository for PostgresAuthRepository {
             UserProfileRecord,
             "SELECT id, username, display_name, avatar_url, bio, role, status FROM users WHERE id = $1",
             user_id
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+
+        Ok(record)
+    }
+
+    async fn get_public_profile_by_username(&self, username: &str) -> Result<Option<PublicUserRecord>, RepositoryError> {
+        let record = sqlx::query_as!(
+            PublicUserRecord,
+            r#"
+            SELECT u.id, u.username, u.display_name, u.avatar_url, u.bio, u.role, u.created_at,
+                   COUNT(p.id) as "post_count!",
+                   COALESCE(SUM(COALESCE(p.like_count, 0)), 0)::BIGINT as "total_likes!"
+            FROM users u
+            LEFT JOIN posts p ON p.author_id = u.id AND p.published = true
+            WHERE u.username = $1 AND u.status != 'blocked'
+            GROUP BY u.id
+            "#,
+            username
         )
         .fetch_optional(&self.pool)
         .await?;

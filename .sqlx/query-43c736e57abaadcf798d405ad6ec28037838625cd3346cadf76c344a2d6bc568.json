@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.published = true\n            ORDER BY p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.slug = $1 AND p.published = true\n            ",
   "describe": {
     "columns": [
       {
@@ -30,60 +30,69 @@
       },
       {
         "ordinal": 5,
-        "name": "cover_image_url",
+        "name": "content_markdown",
         "type_info": "Text"
       },
       {
         "ordinal": 6,
+        "name": "cover_image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
         "name": "published",
         "type_info": "Bool"
       },
       {
-        "ordinal": 7,
+        "ordinal": 8,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 8,
+        "ordinal": 9,
         "name": "updated_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 9,
+        "ordinal": 10,
         "name": "like_count",
         "type_info": "Int4"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "comment_count",
         "type_info": "Int4"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "save_count",
         "type_info": "Int4"
       },
       {
-        "ordinal": 12,
+        "ordinal": 13,
         "name": "author_name!",
         "type_info": "Varchar"
       },
       {
-        "ordinal": 13,
+        "ordinal": 14,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 15,
         "name": "is_liked!",
         "type_info": "Bool"
       },
       {
-        "ordinal": 14,
+        "ordinal": 16,
         "name": "is_saved!",
         "type_info": "Bool"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Int8",
-        "Int8"
+        "Text",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -92,6 +101,7 @@
       true,
       false,
       false,
+      false,
       true,
       true,
       true,
@@ -99,10 +109,11 @@
       true,
       true,
       true,
+      null,
       null,
       null,
       null
     ]
   },
-  "hash": "351304b6fa31c6d089299380d14f6d1d8c7762f27064bb0202d15bd49dfbffb6"
+  "hash": "43c736e57abaadcf798d405ad6ec28037838625cd3346cadf76c344a2d6bc568"
 }

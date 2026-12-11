@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.category_id = $1 AND p.published = true\n            ORDER BY p.created_at DESC\n            LIMIT $3 OFFSET $4\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.author_id = $1\n            ORDER BY p.updated_at DESC, p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
   "describe": {
     "columns": [
       {
@@ -70,18 +70,22 @@
       },
       {
         "ordinal": 13,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
         "name": "is_liked!",
         "type_info": "Bool"
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "is_saved!",
         "type_info": "Bool"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid",
         "Int8",
         "Int8"
@@ -102,8 +106,9 @@
       true,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "9142af560baa06bed939ec6a0aef7c218f2450eac315ccfba42097ab3c15c93c"
+  "hash": "a6b8bad81452c06090b85d4999cbbfa90bba8bb119f5d027543404bf6e264466"
 }

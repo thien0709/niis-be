@@ -5,7 +5,7 @@ use axum::{
 use std::sync::Arc;
 
 use crate::core::state::AppState;
-use crate::features::auth::handlers::{get_me, login, register, update_me};
+use crate::features::auth::handlers::{get_me, get_public_profile, login, register, update_me};
 use crate::features::categories::handlers::{
     create_category, delete_category, get_categories, update_category,
 };
@@ -14,15 +14,18 @@ use crate::features::comments::handlers::{
 };
 use crate::features::posts::handlers::{
     create_post, delete_post, edit_post, get_my_posts, get_post_by_slug, get_posts,
-    get_posts_by_category, get_saved_posts, like_post, save_post, unlike_post, unsave_post,
+    get_posts_by_category, get_posts_by_username, get_saved_posts, like_post, save_post,
+    unlike_post, unsave_post,
 };
 
 pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
-        // Auth
+        // Auth & Users
         .route("/auth/register", post(register))
         .route("/auth/login", post(login))
         .route("/auth/me", get(get_me).patch(update_me))
+        .route("/users/{username}", get(get_public_profile))
+        .route("/users/{username}/posts", get(get_posts_by_username))
         // Posts
         .route("/posts", get(get_posts).post(create_post))
         .route("/posts/me", get(get_my_posts))

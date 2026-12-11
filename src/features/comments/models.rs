@@ -18,6 +18,8 @@ pub struct Comment {
     pub content: String,
     pub image_url: Option<String>,
     pub author_name: String,
+    pub author_username: String,
+    pub author_avatar_url: Option<String>,
     pub created_at: Option<DateTime<Utc>>,
     pub updated_at: Option<DateTime<Utc>>,
 }

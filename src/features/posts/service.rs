@@ -77,6 +77,26 @@ impl PostService {
         Ok(PaginatedResponse::new(posts, total, page, limit))
     }
 
+    pub async fn get_posts_by_username(
+        &self,
+        username: &str,
+        viewer: Option<&Claims>,
+        pagination: &PaginationQuery,
+    ) -> Result<PaginatedResponse<PostSummary>, PostError> {
+        let viewer_id = viewer.and_then(|c| Uuid::parse_str(&c.sub).ok());
+        let (page, limit, sql_limit, sql_offset) = pagination.normalized();
+        let (posts, total) = self
+            .repo
+            .get_published_by_username(username.trim(), viewer_id, sql_limit, sql_offset)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch posts by username from DB: {:?}", e);
+                PostError::InternalError
+            })?;
+
+        Ok(PaginatedResponse::new(posts, total, page, limit))
+    }
+
     pub async fn get_saved_posts(
         &self,
         claims: &Claims,
@@ -262,6 +282,7 @@ mod tests {
                 comment_count: Some(0),
                 save_count: Some(0),
                 author_name: "Tester".to_string(),
+                author_username: "tester".to_string(),
                 is_liked: false,
                 is_saved: false,
             })
@@ -272,6 +293,10 @@ mod tests {
         }
 
         async fn get_by_author(&self, _author_id: Uuid, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+            Ok((vec![], 0))
+        }
+
+        async fn get_published_by_username(&self, _username: &str, _viewer_id: Option<Uuid>, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
             Ok((vec![], 0))
         }
 

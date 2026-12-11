@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,\n                   c.depth, c.reply_count, c.is_deleted,\n                   CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as \"content!\",\n                   CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,\n                   CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as \"author_name!\",\n                   c.created_at, c.updated_at\n            FROM comments c\n            LEFT JOIN users u ON c.author_id = u.id\n            WHERE c.post_id = $1 AND c.parent_id IS NULL\n            ORDER BY c.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,\n                   c.depth, c.reply_count, c.is_deleted,\n                   CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as \"content!\",\n                   CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,\n                   CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as \"author_name!\",\n                   CASE WHEN c.is_deleted THEN '' ELSE COALESCE(u.username, '') END as \"author_username!\",\n                   CASE WHEN c.is_deleted THEN NULL ELSE u.avatar_url END as author_avatar_url,\n                   c.created_at, c.updated_at\n            FROM comments c\n            LEFT JOIN users u ON c.author_id = u.id\n            WHERE c.parent_id = $1\n            ORDER BY c.created_at ASC\n            LIMIT $2 OFFSET $3\n            ",
   "describe": {
     "columns": [
       {
@@ -60,11 +60,21 @@
       },
       {
         "ordinal": 11,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "author_avatar_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -88,9 +98,11 @@
       null,
       null,
       null,
+      null,
+      null,
       true,
       true
     ]
   },
-  "hash": "a627a15b0d3f98084356b772dad3af64894f66a368f99c9ad07f4a65a1bee98c"
+  "hash": "27276bdcd6e5613e5baa9e9e0e0fe8f53a82bab3bca493ba89ab08dd85471903"
 }
