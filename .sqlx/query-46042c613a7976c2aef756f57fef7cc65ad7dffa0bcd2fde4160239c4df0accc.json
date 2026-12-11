@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(*) as \"count!\"\n            FROM post_saves ps\n            JOIN posts p ON p.id = ps.post_id\n            WHERE ps.user_id = $1 AND p.published = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "46042c613a7976c2aef756f57fef7cc65ad7dffa0bcd2fde4160239c4df0accc"
+}

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            WITH updated AS (\n                UPDATE posts \n                SET category_id = COALESCE($1, category_id),\n                    title = COALESCE($2, title),\n                    slug = COALESCE($3, slug),\n                    content_markdown = COALESCE($4, content_markdown),\n                    cover_image_url = COALESCE($5, cover_image_url),\n                    published = COALESCE($6, published),\n                    updated_at = NOW()\n                WHERE id = $7 AND author_id = $8 \n                RETURNING *\n            )\n            SELECT up.id, up.author_id, up.category_id, up.title, up.slug, up.content_markdown,\n                    up.cover_image_url, up.published, up.created_at, up.updated_at,\n                    up.like_count, up.comment_count, up.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\"\n            FROM updated up \n            LEFT JOIN users u ON up.author_id = u.id\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.slug = $1 AND p.published = true\n            ",
   "describe": {
     "columns": [
       {
@@ -72,17 +72,21 @@
         "ordinal": 13,
         "name": "author_name!",
         "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "is_liked!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "is_saved!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Varchar",
-        "Varchar",
         "Text",
-        "Text",
-        "Bool",
-        "Uuid",
         "Uuid"
       ]
     },
@@ -100,8 +104,10 @@
       true,
       true,
       true,
+      null,
+      null,
       null
     ]
   },
-  "hash": "ec7b4bbe6aa32005e9943a2ccd1191c9761d704ca0e4e19dadb4338fc45f9e09"
+  "hash": "30eef7b158d57e2de7bcb06b6bed30f8613256075397e1b791c0b599b0a52252"
 }
