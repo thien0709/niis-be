@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,\n                   c.depth, c.reply_count, c.is_deleted,\n                   CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as \"content!\",\n                   CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,\n                   CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as \"author_name!\",\n                   c.created_at, c.updated_at\n            FROM comments c\n            LEFT JOIN users u ON c.author_id = u.id\n            WHERE c.parent_id = $1\n            ORDER BY c.created_at ASC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            WITH updated AS (\n                UPDATE comments\n                SET content = $1, updated_at = NOW()\n                WHERE id = $2 AND author_id = $3 AND is_deleted = false\n                RETURNING *\n            )\n            SELECT up.id, up.post_id, up.author_id, up.parent_id, up.root_id,\n                   up.depth, up.reply_count, up.is_deleted, up.content, up.image_url,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   u.avatar_url as author_avatar_url,\n                   up.created_at, up.updated_at\n            FROM updated up\n            LEFT JOIN users u ON up.author_id = u.id\n            ",
   "describe": {
     "columns": [
       {
@@ -45,7 +45,7 @@
       },
       {
         "ordinal": 8,
-        "name": "content!",
+        "name": "content",
         "type_info": "Text"
       },
       {
@@ -60,20 +60,30 @@
       },
       {
         "ordinal": 11,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "author_avatar_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
     ],
     "parameters": {
       "Left": [
+        "Text",
         "Uuid",
-        "Int8",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -85,12 +95,14 @@
       false,
       false,
       false,
+      false,
+      true,
       null,
       null,
-      null,
+      true,
       true,
       true
     ]
   },
-  "hash": "2c112ea7da5905550344d32e434bee8ac3c98977ea41b0bc511759c3f0d9d254"
+  "hash": "cebe301f5c4f7f20bc944de830be7de47b2ee61138053597db83f6d203fe023d"
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            WITH inserted AS (\n                INSERT INTO comments (post_id, author_id, parent_id, root_id, depth, content, image_url)\n                VALUES ($1, $2, $3, $4, $5, $6, $7)\n                RETURNING *\n            )\n            SELECT i.id, i.post_id, i.author_id, i.parent_id, i.root_id,\n                   i.depth, i.reply_count, i.is_deleted, i.content, i.image_url,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   i.created_at, i.updated_at\n            FROM inserted i\n            LEFT JOIN users u ON i.author_id = u.id\n            ",
+  "query": "\n            WITH inserted AS (\n                INSERT INTO comments (post_id, author_id, parent_id, root_id, depth, content, image_url)\n                VALUES ($1, $2, $3, $4, $5, $6, $7)\n                RETURNING *\n            )\n            SELECT i.id, i.post_id, i.author_id, i.parent_id, i.root_id,\n                   i.depth, i.reply_count, i.is_deleted, i.content, i.image_url,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   u.avatar_url as author_avatar_url,\n                   i.created_at, i.updated_at\n            FROM inserted i\n            LEFT JOIN users u ON i.author_id = u.id\n            ",
   "describe": {
     "columns": [
       {
@@ -60,11 +60,21 @@
       },
       {
         "ordinal": 11,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 12,
+        "name": "author_avatar_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -92,9 +102,11 @@
       false,
       true,
       null,
+      null,
+      true,
       true,
       true
     ]
   },
-  "hash": "7394e5a58387bfdced30e88397f903fec319502ab12d99134a5750fff93385d9"
+  "hash": "ab44160b01799afbcc8375d7fec1a31f8368f383e887c30930c20b6fe0231c11"
 }

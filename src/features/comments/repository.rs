@@ -112,6 +112,8 @@ impl CommentRepository for PostgresCommentRepository {
             SELECT i.id, i.post_id, i.author_id, i.parent_id, i.root_id,
                    i.depth, i.reply_count, i.is_deleted, i.content, i.image_url,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
+                   u.avatar_url as author_avatar_url,
                    i.created_at, i.updated_at
             FROM inserted i
             LEFT JOIN users u ON i.author_id = u.id
@@ -151,6 +153,8 @@ impl CommentRepository for PostgresCommentRepository {
                    CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as "content!",
                    CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,
                    CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as "author_name!",
+                   CASE WHEN c.is_deleted THEN '' ELSE COALESCE(u.username, '') END as "author_username!",
+                   CASE WHEN c.is_deleted THEN NULL ELSE u.avatar_url END as author_avatar_url,
                    c.created_at, c.updated_at
             FROM comments c
             LEFT JOIN users u ON c.author_id = u.id
@@ -189,6 +193,8 @@ impl CommentRepository for PostgresCommentRepository {
                    CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as "content!",
                    CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,
                    CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as "author_name!",
+                   CASE WHEN c.is_deleted THEN '' ELSE COALESCE(u.username, '') END as "author_username!",
+                   CASE WHEN c.is_deleted THEN NULL ELSE u.avatar_url END as author_avatar_url,
                    c.created_at, c.updated_at
             FROM comments c
             LEFT JOIN users u ON c.author_id = u.id
@@ -224,6 +230,8 @@ impl CommentRepository for PostgresCommentRepository {
             SELECT up.id, up.post_id, up.author_id, up.parent_id, up.root_id,
                    up.depth, up.reply_count, up.is_deleted, up.content, up.image_url,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
+                   u.avatar_url as author_avatar_url,
                    up.created_at, up.updated_at
             FROM updated up
             LEFT JOIN users u ON up.author_id = u.id
