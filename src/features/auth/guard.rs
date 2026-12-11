@@ -28,3 +28,28 @@ impl FromRequestParts<Arc<AppState>> for Claims {
             .map_err(|_| AppError::Unauthorized("Invalid or expired token".to_string()))
     }
 }
+
+pub struct OptionalClaims(pub Option<Claims>);
+
+impl FromRequestParts<Arc<AppState>> for OptionalClaims {
+    type Rejection = AppError;
+
+    async fn from_request_parts(parts: &mut Parts, state: &Arc<AppState>) -> Result<Self, Self::Rejection> {
+        let Some(header_val) = parts.headers.get(AUTHORIZATION) else {
+            return Ok(OptionalClaims(None));
+        };
+
+        let auth_header = header_val
+            .to_str()
+            .map_err(|_| AppError::Unauthorized("Invalid Authorization header".to_string()))?;
+
+        let token = auth_header
+            .strip_prefix("Bearer ")
+            .ok_or_else(|| AppError::Unauthorized("Invalid Authorization header format".to_string()))?;
+
+        let claims = jwt::verify_jwt(token, &state.config.jwt_secret)
+            .map_err(|_| AppError::Unauthorized("Invalid or expired token".to_string()))?;
+
+        Ok(OptionalClaims(Some(claims)))
+    }
+}

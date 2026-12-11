@@ -7,8 +7,10 @@ use crate::core::extractors::{AppJson, AppPath, AppQuery};
 use crate::core::pagination::{PaginatedResponse, PaginationQuery};
 use crate::core::response::ApiResponse;
 use crate::core::state::AppState;
-use crate::features::auth::Claims;
-use super::models::{CreatePostPayload, Post, PostSummary, UpdatePostPayload};
+use crate::features::auth::{Claims, OptionalClaims};
+use super::models::{
+    CreatePostPayload, LikeResponse, Post, PostSummary, SaveResponse, UpdatePostPayload,
+};
 
 pub async fn create_post(
     State(state): State<Arc<AppState>>,
@@ -21,9 +23,13 @@ pub async fn create_post(
 
 pub async fn get_posts(
     State(state): State<Arc<AppState>>,
+    OptionalClaims(claims): OptionalClaims,
     AppQuery(pagination): AppQuery<PaginationQuery>,
 ) -> Result<ApiResponse<PaginatedResponse<PostSummary>>, AppError> {
-    let posts = state.post_service.get_all_posts(&pagination).await?;
+    let posts = state
+        .post_service
+        .get_all_posts(claims.as_ref(), &pagination)
+        .await?;
     Ok(ApiResponse::success(posts))
 }
 
@@ -39,22 +45,39 @@ pub async fn get_my_posts(
     Ok(ApiResponse::success(posts))
 }
 
+pub async fn get_saved_posts(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppQuery(pagination): AppQuery<PaginationQuery>,
+) -> Result<ApiResponse<PaginatedResponse<PostSummary>>, AppError> {
+    let posts = state
+        .post_service
+        .get_saved_posts(&claims, &pagination)
+        .await?;
+    Ok(ApiResponse::success(posts))
+}
+
 pub async fn get_post_by_slug(
     State(state): State<Arc<AppState>>,
+    OptionalClaims(claims): OptionalClaims,
     AppPath(slug): AppPath<String>,
 ) -> Result<ApiResponse<Post>, AppError> {
-    let post = state.post_service.get_post_by_slug(&slug).await?;
+    let post = state
+        .post_service
+        .get_post_by_slug(&slug, claims.as_ref())
+        .await?;
     Ok(ApiResponse::success(post))
 }
 
 pub async fn get_posts_by_category(
     State(state): State<Arc<AppState>>,
+    OptionalClaims(claims): OptionalClaims,
     AppPath(category_id): AppPath<Uuid>,
     AppQuery(pagination): AppQuery<PaginationQuery>,
 ) -> Result<ApiResponse<PaginatedResponse<PostSummary>>, AppError> {
     let posts = state
         .post_service
-        .get_posts_by_category(category_id, &pagination)
+        .get_posts_by_category(category_id, claims.as_ref(), &pagination)
         .await?;
     Ok(ApiResponse::success(posts))
 }
@@ -76,4 +99,40 @@ pub async fn delete_post(
 ) -> Result<StatusCode, AppError> {
     state.post_service.delete_post(&claims, post_id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn like_post(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(post_id): AppPath<Uuid>,
+) -> Result<ApiResponse<LikeResponse>, AppError> {
+    let res = state.post_service.like_post(&claims, post_id).await?;
+    Ok(ApiResponse::success(res))
+}
+
+pub async fn unlike_post(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(post_id): AppPath<Uuid>,
+) -> Result<ApiResponse<LikeResponse>, AppError> {
+    let res = state.post_service.unlike_post(&claims, post_id).await?;
+    Ok(ApiResponse::success(res))
+}
+
+pub async fn save_post(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(post_id): AppPath<Uuid>,
+) -> Result<ApiResponse<SaveResponse>, AppError> {
+    let res = state.post_service.save_post(&claims, post_id).await?;
+    Ok(ApiResponse::success(res))
+}
+
+pub async fn unsave_post(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppPath(post_id): AppPath<Uuid>,
+) -> Result<ApiResponse<SaveResponse>, AppError> {
+    let res = state.post_service.unsave_post(&claims, post_id).await?;
+    Ok(ApiResponse::success(res))
 }

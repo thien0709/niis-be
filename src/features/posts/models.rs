@@ -18,6 +18,8 @@ pub struct Post {
     pub comment_count: Option<i32>,
     pub save_count: Option<i32>,
     pub author_name: String,
+    pub is_liked: bool,
+    pub is_saved: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, sqlx::FromRow)]
@@ -35,6 +37,22 @@ pub struct PostSummary {
     pub comment_count: Option<i32>,
     pub save_count: Option<i32>,
     pub author_name: String,
+    pub is_liked: bool,
+    pub is_saved: bool,
+}
+
+#[derive(Debug, Serialize)]
+pub struct LikeResponse {
+    pub post_id: Uuid,
+    pub liked: bool,
+    pub like_count: i32,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SaveResponse {
+    pub post_id: Uuid,
+    pub saved: bool,
+    pub save_count: i32,
 }
 
 #[derive(Debug, Deserialize)]

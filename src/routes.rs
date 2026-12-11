@@ -11,7 +11,7 @@ use crate::features::categories::handlers::{
 };
 use crate::features::posts::handlers::{
     create_post, delete_post, edit_post, get_my_posts, get_post_by_slug, get_posts,
-    get_posts_by_category,
+    get_posts_by_category, get_saved_posts, like_post, save_post, unlike_post, unsave_post,
 };
 
 pub fn api_router() -> Router<Arc<AppState>> {
@@ -22,8 +22,11 @@ pub fn api_router() -> Router<Arc<AppState>> {
         // Posts
         .route("/posts", get(get_posts).post(create_post))
         .route("/posts/me", get(get_my_posts))
+        .route("/posts/saved", get(get_saved_posts))
         .route("/posts/slug/{slug}", get(get_post_by_slug))
         .route("/posts/{id}", patch(edit_post).delete(delete_post))
+        .route("/posts/{id}/like", post(like_post).delete(unlike_post))
+        .route("/posts/{id}/save", post(save_post).delete(unsave_post))
         // Categories
         .route("/categories", get(get_categories).post(create_category))
         .route(
