@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(rename_all = "lowercase")] 
@@ -99,6 +100,19 @@ impl UpdateProfilePayload {
         }
         Ok(())
     }
+}
+
+#[derive(Debug, Serialize)]
+pub struct PublicUserProfile {
+    pub id: String,
+    pub username: String,
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub bio: Option<String>,
+    pub role: Role,
+    pub created_at: Option<DateTime<Utc>>,
+    pub post_count: i64,
+    pub total_likes: i64,
 }
 
 #[derive(Debug, Serialize, Deserialize)]

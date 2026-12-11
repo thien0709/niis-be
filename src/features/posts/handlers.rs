@@ -82,6 +82,19 @@ pub async fn get_posts_by_category(
     Ok(ApiResponse::success(posts))
 }
 
+pub async fn get_posts_by_username(
+    State(state): State<Arc<AppState>>,
+    OptionalClaims(claims): OptionalClaims,
+    AppPath(username): AppPath<String>,
+    AppQuery(pagination): AppQuery<PaginationQuery>,
+) -> Result<ApiResponse<PaginatedResponse<PostSummary>>, AppError> {
+    let posts = state
+        .post_service
+        .get_posts_by_username(&username, claims.as_ref(), &pagination)
+        .await?;
+    Ok(ApiResponse::success(posts))
+}
+
 pub async fn edit_post(
     State(state): State<Arc<AppState>>,
     claims: Claims,

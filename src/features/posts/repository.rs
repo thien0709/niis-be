@@ -9,6 +9,7 @@ pub trait PostRepository: Send + Sync {
     async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError>;
     async fn get_all(&self, viewer_id: Option<Uuid>, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
     async fn get_by_author(&self, author_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
+    async fn get_published_by_username(&self, username: &str, viewer_id: Option<Uuid>, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
     async fn get_saved(&self, user_id: Uuid, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
     async fn get_by_slug(&self, slug: &str, viewer_id: Option<Uuid>) -> Result<Option<Post>, RepositoryError>;
     async fn get_by_category(&self, category_id: Uuid, viewer_id: Option<Uuid>, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError>;
@@ -39,6 +40,7 @@ impl PostRepository for PostgresPostRepository {
                     i.cover_image_url, i.published, i.created_at, i.updated_at,
                     i.like_count, i.comment_count, i.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    false as "is_liked!",
                    false as "is_saved!"
             FROM inserted i
@@ -66,6 +68,7 @@ impl PostRepository for PostgresPostRepository {
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as "is_liked!",
                    EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as "is_saved!"
             FROM posts p
@@ -99,6 +102,7 @@ impl PostRepository for PostgresPostRepository {
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as "is_liked!",
                    EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as "is_saved!"
             FROM posts p
@@ -108,6 +112,46 @@ impl PostRepository for PostgresPostRepository {
             LIMIT $2 OFFSET $3
             "#,
             author_id,
+            limit,
+            offset
+        )
+        .fetch_all(&self.pool)
+        .await?;
+
+        Ok((posts, total))
+    }
+
+    async fn get_published_by_username(&self, username: &str, viewer_id: Option<Uuid>, limit: i64, offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+        let total = sqlx::query_scalar!(
+            r#"
+            SELECT COUNT(*) as "count!"
+            FROM posts p
+            JOIN users u ON p.author_id = u.id
+            WHERE u.username = $1 AND p.published = true
+            "#,
+            username
+        )
+        .fetch_one(&self.pool)
+        .await?;
+
+        let posts = sqlx::query_as!(
+            PostSummary,
+            r#"
+            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,
+                    p.cover_image_url, p.published, p.created_at, p.updated_at,
+                    p.like_count, p.comment_count, p.save_count,
+                   COALESCE(u.display_name, u.username) as "author_name!",
+                   u.username as "author_username!",
+                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as "is_liked!",
+                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as "is_saved!"
+            FROM posts p
+            JOIN users u ON p.author_id = u.id
+            WHERE u.username = $1 AND p.published = true
+            ORDER BY p.created_at DESC
+            LIMIT $3 OFFSET $4
+            "#,
+            username,
+            viewer_id,
             limit,
             offset
         )
@@ -137,6 +181,7 @@ impl PostRepository for PostgresPostRepository {
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as "is_liked!",
                    true as "is_saved!"
             FROM post_saves ps
@@ -164,6 +209,7 @@ impl PostRepository for PostgresPostRepository {
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as "is_liked!",
                    EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as "is_saved!"
             FROM posts p
@@ -194,6 +240,7 @@ impl PostRepository for PostgresPostRepository {
                     p.cover_image_url, p.published, p.created_at, p.updated_at,
                     p.like_count, p.comment_count, p.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as "is_liked!",
                    EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as "is_saved!"
             FROM posts p
@@ -233,6 +280,7 @@ impl PostRepository for PostgresPostRepository {
                     up.cover_image_url, up.published, up.created_at, up.updated_at,
                     up.like_count, up.comment_count, up.save_count,
                    COALESCE(u.display_name, u.username) as "author_name!",
+                   COALESCE(u.username, '') as "author_username!",
                    EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = up.id AND pl.user_id = $8) as "is_liked!",
                    EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = up.id AND ps.user_id = $8) as "is_saved!"
             FROM updated up

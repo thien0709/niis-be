@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT u.id, u.username, u.display_name, u.avatar_url, u.bio, u.role, u.created_at,\n                   COUNT(p.id) as \"post_count!\",\n                   COALESCE(SUM(COALESCE(p.like_count, 0)), 0)::BIGINT as \"total_likes!\"\n            FROM users u\n            LEFT JOIN posts p ON p.author_id = u.id AND p.published = true\n            WHERE u.username = $1 AND u.status != 'blocked'\n            GROUP BY u.id\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "username",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "display_name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "avatar_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "bio",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "role",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "post_count!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 8,
+        "name": "total_likes!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "bea926cbed50ab1b1c2181f3cd242080eb21448ccdfe56321443e136fafd2e92"
+}

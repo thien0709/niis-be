@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT COUNT(*) as \"count!\"\n            FROM posts p\n            JOIN users u ON p.author_id = u.id\n            WHERE u.username = $1 AND p.published = true\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a7b07f06cdecceba0dd6cc9507b8491a3bf31252df0351ebbf6d9c81414698ba"
+}

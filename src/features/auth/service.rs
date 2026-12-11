@@ -5,7 +5,8 @@ use crate::core::error::RepositoryError;
 
 use super::repository::AuthRepository;
 use super::models::{
-    AuthResponse, Claims, LoginPayload, RegisterPayload, Role, UpdateProfilePayload, UserInfo,
+    AuthResponse, Claims, LoginPayload, PublicUserProfile, RegisterPayload, Role,
+    UpdateProfilePayload, UserInfo,
 };
 use super::jwt;
 use super::error::AuthError;
@@ -193,6 +194,35 @@ impl AuthService {
             bio: record.bio,
             role,
             status: record.status,
+        })
+    }
+
+    pub async fn get_public_profile(&self, username: &str) -> Result<PublicUserProfile, AuthError> {
+        let record = self
+            .repo
+            .get_public_profile_by_username(username.trim())
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch public user profile: {:?}", e);
+                AuthError::InternalError
+            })?
+            .ok_or(AuthError::UserNotFound)?;
+
+        let role = match record.role.as_str() {
+            "admin" => Role::Admin,
+            _ => Role::User,
+        };
+
+        Ok(PublicUserProfile {
+            id: record.id.to_string(),
+            username: record.username,
+            display_name: record.display_name,
+            avatar_url: record.avatar_url,
+            bio: record.bio,
+            role,
+            created_at: record.created_at,
+            post_count: record.post_count,
+            total_likes: record.total_likes,
         })
     }
 }
