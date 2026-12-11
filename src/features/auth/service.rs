@@ -1,9 +1,12 @@
 use std::sync::Arc;
-use crate::utils::hash::{hash_password, verify_password}; 
+use uuid::Uuid;
+use crate::utils::hash::{hash_password, verify_password};
 use crate::core::error::RepositoryError;
 
 use super::repository::AuthRepository;
-use super::models::{ AuthResponse, LoginPayload, RegisterPayload, UserInfo, Role };
+use super::models::{
+    AuthResponse, Claims, LoginPayload, RegisterPayload, Role, UpdateProfilePayload, UserInfo,
+};
 use super::jwt;
 use super::error::AuthError;
 
@@ -61,6 +64,8 @@ impl AuthService {
                 id: user_record.id.to_string(),
                 username: payload.username,
                 display_name: user_record.display_name,
+                avatar_url: user_record.avatar_url,
+                bio: user_record.bio,
                 role: user_role,
                 status: user_record.status,
             },
@@ -113,9 +118,81 @@ impl AuthService {
                 id: user.id.to_string(),
                 username: payload.username,
                 display_name: user.display_name,
+                avatar_url: user.avatar_url,
+                bio: user.bio,
                 role: user_role,
                 status: user.status,
             },
+        })
+    }
+
+    pub async fn get_me(&self, claims: &Claims) -> Result<UserInfo, AuthError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AuthError::InvalidCredentials)?;
+        let record = self
+            .repo
+            .get_user_by_id(user_id)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch user profile: {:?}", e);
+                AuthError::InternalError
+            })?
+            .ok_or(AuthError::InvalidCredentials)?;
+
+        let role = match record.role.as_str() {
+            "admin" => Role::Admin,
+            _ => Role::User,
+        };
+
+        Ok(UserInfo {
+            id: record.id.to_string(),
+            username: record.username,
+            display_name: record.display_name,
+            avatar_url: record.avatar_url,
+            bio: record.bio,
+            role,
+            status: record.status,
+        })
+    }
+
+    pub async fn update_me(
+        &self,
+        claims: &Claims,
+        payload: UpdateProfilePayload,
+    ) -> Result<UserInfo, AuthError> {
+        payload.validate().map_err(AuthError::ValidationError)?;
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| AuthError::InvalidCredentials)?;
+
+        let display_name = payload.display_name.as_deref().map(str::trim);
+        let bio = payload.bio.as_deref().map(str::trim);
+        let avatar_url = payload
+            .avatar_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        let record = self
+            .repo
+            .update_profile(user_id, display_name, bio, avatar_url)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to update user profile: {:?}", e);
+                AuthError::InternalError
+            })?
+            .ok_or(AuthError::InvalidCredentials)?;
+
+        let role = match record.role.as_str() {
+            "admin" => Role::Admin,
+            _ => Role::User,
+        };
+
+        Ok(UserInfo {
+            id: record.id.to_string(),
+            username: record.username,
+            display_name: record.display_name,
+            avatar_url: record.avatar_url,
+            bio: record.bio,
+            role,
+            status: record.status,
         })
     }
 }

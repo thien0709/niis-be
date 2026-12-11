@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "INSERT INTO users (username, display_name) VALUES ($1, $2) RETURNING id, display_name, role, status",
+  "query": "INSERT INTO users (username, display_name) VALUES ($1, $2) RETURNING id, display_name, avatar_url, bio, role, status",
   "describe": {
     "columns": [
       {
@@ -15,11 +15,21 @@
       },
       {
         "ordinal": 2,
+        "name": "avatar_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "bio",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
         "name": "role",
         "type_info": "Varchar"
       },
       {
-        "ordinal": 3,
+        "ordinal": 5,
         "name": "status",
         "type_info": "Varchar"
       }
@@ -33,9 +43,11 @@
     "nullable": [
       false,
       true,
+      true,
+      true,
       false,
       false
     ]
   },
-  "hash": "c0f87c3abe36172d43b954ba3ca12362d0093b2796093d4cb8895e94d6a731f4"
+  "hash": "b06f2222beb76ede8b6198260b18db11a617e7a94229f4ad429ac632dd7fcc5e"
 }
