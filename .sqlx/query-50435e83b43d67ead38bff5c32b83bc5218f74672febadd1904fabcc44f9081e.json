@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            WITH updated AS (\n                UPDATE comments\n                SET content = $1, updated_at = NOW()\n                WHERE id = $2 AND author_id = $3 AND is_deleted = false\n                RETURNING *\n            )\n            SELECT up.id, up.post_id, up.author_id, up.parent_id, up.root_id,\n                   up.depth, up.reply_count, up.is_deleted, up.content,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   up.created_at, up.updated_at\n            FROM updated up\n            LEFT JOIN users u ON up.author_id = u.id\n            ",
+  "query": "\n            WITH updated AS (\n                UPDATE comments\n                SET content = $1, updated_at = NOW()\n                WHERE id = $2 AND author_id = $3 AND is_deleted = false\n                RETURNING *\n            )\n            SELECT up.id, up.post_id, up.author_id, up.parent_id, up.root_id,\n                   up.depth, up.reply_count, up.is_deleted, up.content, up.image_url,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   up.created_at, up.updated_at\n            FROM updated up\n            LEFT JOIN users u ON up.author_id = u.id\n            ",
   "describe": {
     "columns": [
       {
@@ -50,16 +50,21 @@
       },
       {
         "ordinal": 9,
+        "name": "image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
         "name": "author_name!",
         "type_info": "Varchar"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -81,10 +86,11 @@
       false,
       false,
       false,
+      true,
       null,
       true,
       true
     ]
   },
-  "hash": "684008408cfdf3a027dd810c95a57268d60f2f0a188b58c1daa7be710b4cd5e2"
+  "hash": "50435e83b43d67ead38bff5c32b83bc5218f74672febadd1904fabcc44f9081e"
 }

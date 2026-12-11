@@ -66,8 +66,22 @@ impl CommentService {
         };
 
         let content = payload.content.trim();
+        let image_url = payload
+            .image_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|u| !u.is_empty());
+
         self.repo
-            .create(post_id, author_id, payload.parent_id, root_id, depth, content)
+            .create(
+                post_id,
+                author_id,
+                payload.parent_id,
+                root_id,
+                depth,
+                content,
+                image_url,
+            )
             .await
             .map_err(|e| match e {
                 RepositoryError::ForeignKeyViolation(_) => CommentError::InvalidToken,
