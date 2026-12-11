@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\"\n            FROM posts p \n            LEFT JOIN users u ON p.author_id = u.id \n            WHERE p.category_id = $1 AND p.published = true\n            ORDER BY p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   true as \"is_saved!\"\n            FROM post_saves ps\n            JOIN posts p ON p.id = ps.post_id\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE ps.user_id = $1 AND p.published = true\n            ORDER BY ps.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
   "describe": {
     "columns": [
       {
@@ -67,6 +67,16 @@
         "ordinal": 12,
         "name": "author_name!",
         "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "is_liked!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "is_saved!",
+        "type_info": "Bool"
       }
     ],
     "parameters": {
@@ -89,8 +99,10 @@
       true,
       true,
       true,
+      null,
+      null,
       null
     ]
   },
-  "hash": "2a6b13ced827f05f685af078294a83a86d2d91e84462f401918b7b6a77bcd23d"
+  "hash": "caedc346ff77c676da22939d85e6cc0cc76a34e356816aa4df7847e2a8ccaa2d"
 }

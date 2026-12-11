@@ -1,7 +1,9 @@
 use std::sync::Arc;
 use uuid::Uuid;
 use slug::slugify;
-use super::models::{CreatePostPayload, Post, PostSummary, UpdatePostPayload};
+use super::models::{
+    CreatePostPayload, LikeResponse, Post, PostSummary, SaveResponse, UpdatePostPayload,
+};
 use super::repository::PostRepository;
 use crate::core::error::RepositoryError;
 use crate::core::pagination::{PaginatedResponse, PaginationQuery};
@@ -41,9 +43,14 @@ impl PostService {
         })
     }
 
-    pub async fn get_all_posts(&self, pagination: &PaginationQuery) -> Result<PaginatedResponse<PostSummary>, PostError> {
+    pub async fn get_all_posts(
+        &self,
+        viewer: Option<&Claims>,
+        pagination: &PaginationQuery,
+    ) -> Result<PaginatedResponse<PostSummary>, PostError> {
+        let viewer_id = viewer.and_then(|c| Uuid::parse_str(&c.sub).ok());
         let (page, limit, sql_limit, sql_offset) = pagination.normalized();
-        let (posts, total) = self.repo.get_all(sql_limit, sql_offset).await.map_err(|e| {
+        let (posts, total) = self.repo.get_all(viewer_id, sql_limit, sql_offset).await.map_err(|e| {
             tracing::error!("Failed to fetch posts from DB: {:?}", e);
             PostError::InternalError
         })?;
@@ -70,8 +77,28 @@ impl PostService {
         Ok(PaginatedResponse::new(posts, total, page, limit))
     }
 
-    pub async fn get_post_by_slug(&self, slug: &str) -> Result<Post, PostError> {
-        match self.repo.get_by_slug(slug).await {
+    pub async fn get_saved_posts(
+        &self,
+        claims: &Claims,
+        pagination: &PaginationQuery,
+    ) -> Result<PaginatedResponse<PostSummary>, PostError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
+        let (page, limit, sql_limit, sql_offset) = pagination.normalized();
+        let (posts, total) = self
+            .repo
+            .get_saved(user_id, sql_limit, sql_offset)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch saved posts from DB: {:?}", e);
+                PostError::InternalError
+            })?;
+
+        Ok(PaginatedResponse::new(posts, total, page, limit))
+    }
+
+    pub async fn get_post_by_slug(&self, slug: &str, viewer: Option<&Claims>) -> Result<Post, PostError> {
+        let viewer_id = viewer.and_then(|c| Uuid::parse_str(&c.sub).ok());
+        match self.repo.get_by_slug(slug, viewer_id).await {
             Ok(Some(post)) => Ok(post),
             Ok(None) => Err(PostError::NotFound),
             Err(e) => {
@@ -84,12 +111,14 @@ impl PostService {
     pub async fn get_posts_by_category(
         &self,
         category_id: Uuid,
+        viewer: Option<&Claims>,
         pagination: &PaginationQuery,
     ) -> Result<PaginatedResponse<PostSummary>, PostError> {
+        let viewer_id = viewer.and_then(|c| Uuid::parse_str(&c.sub).ok());
         let (page, limit, sql_limit, sql_offset) = pagination.normalized();
         let (posts, total) = self
             .repo
-            .get_by_category(category_id, sql_limit, sql_offset)
+            .get_by_category(category_id, viewer_id, sql_limit, sql_offset)
             .await
             .map_err(|e| {
                 tracing::error!("Failed to fetch posts by category from DB: {:?}", e);
@@ -130,6 +159,76 @@ impl PostService {
             }
         }
     }
+
+    pub async fn like_post(&self, claims: &Claims, post_id: Uuid) -> Result<LikeResponse, PostError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
+
+        match self.repo.like_post(post_id, user_id).await {
+            Ok(Some(like_count)) => Ok(LikeResponse {
+                post_id,
+                liked: true,
+                like_count,
+            }),
+            Ok(None) => Err(PostError::NotFound),
+            Err(RepositoryError::ForeignKeyViolation(_)) => Err(PostError::InvalidToken),
+            Err(e) => {
+                tracing::error!("Failed to like post in DB: {:?}", e);
+                Err(PostError::InternalError)
+            }
+        }
+    }
+
+    pub async fn unlike_post(&self, claims: &Claims, post_id: Uuid) -> Result<LikeResponse, PostError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
+
+        match self.repo.unlike_post(post_id, user_id).await {
+            Ok(Some(like_count)) => Ok(LikeResponse {
+                post_id,
+                liked: false,
+                like_count,
+            }),
+            Ok(None) => Err(PostError::NotFound),
+            Err(e) => {
+                tracing::error!("Failed to unlike post in DB: {:?}", e);
+                Err(PostError::InternalError)
+            }
+        }
+    }
+
+    pub async fn save_post(&self, claims: &Claims, post_id: Uuid) -> Result<SaveResponse, PostError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
+
+        match self.repo.save_post(post_id, user_id).await {
+            Ok(Some(save_count)) => Ok(SaveResponse {
+                post_id,
+                saved: true,
+                save_count,
+            }),
+            Ok(None) => Err(PostError::NotFound),
+            Err(RepositoryError::ForeignKeyViolation(_)) => Err(PostError::InvalidToken),
+            Err(e) => {
+                tracing::error!("Failed to save post in DB: {:?}", e);
+                Err(PostError::InternalError)
+            }
+        }
+    }
+
+    pub async fn unsave_post(&self, claims: &Claims, post_id: Uuid) -> Result<SaveResponse, PostError> {
+        let user_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
+
+        match self.repo.unsave_post(post_id, user_id).await {
+            Ok(Some(save_count)) => Ok(SaveResponse {
+                post_id,
+                saved: false,
+                save_count,
+            }),
+            Ok(None) => Err(PostError::NotFound),
+            Err(e) => {
+                tracing::error!("Failed to unsave post in DB: {:?}", e);
+                Err(PostError::InternalError)
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -163,10 +262,12 @@ mod tests {
                 comment_count: Some(0),
                 save_count: Some(0),
                 author_name: "Tester".to_string(),
+                is_liked: false,
+                is_saved: false,
             })
         }
 
-        async fn get_all(&self, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+        async fn get_all(&self, _viewer_id: Option<Uuid>, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
             Ok((vec![], 25))
         }
 
@@ -174,11 +275,15 @@ mod tests {
             Ok((vec![], 0))
         }
 
-        async fn get_by_slug(&self, _slug: &str) -> Result<Option<Post>, RepositoryError> {
+        async fn get_saved(&self, _user_id: Uuid, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+            Ok((vec![], 0))
+        }
+
+        async fn get_by_slug(&self, _slug: &str, _viewer_id: Option<Uuid>) -> Result<Option<Post>, RepositoryError> {
             Ok(None)
         }
 
-        async fn get_by_category(&self, _category_id: Uuid, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+        async fn get_by_category(&self, _category_id: Uuid, _viewer_id: Option<Uuid>, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
             Ok((vec![], 0))
         }
 
@@ -188,6 +293,22 @@ mod tests {
 
         async fn delete(&self, _post_id: Uuid, _author_id: Uuid) -> Result<u64, RepositoryError> {
             Ok(0)
+        }
+
+        async fn like_post(&self, _post_id: Uuid, _user_id: Uuid) -> Result<Option<i32>, RepositoryError> {
+            Ok(Some(1))
+        }
+
+        async fn unlike_post(&self, _post_id: Uuid, _user_id: Uuid) -> Result<Option<i32>, RepositoryError> {
+            Ok(Some(0))
+        }
+
+        async fn save_post(&self, _post_id: Uuid, _user_id: Uuid) -> Result<Option<i32>, RepositoryError> {
+            Ok(Some(1))
+        }
+
+        async fn unsave_post(&self, _post_id: Uuid, _user_id: Uuid) -> Result<Option<i32>, RepositoryError> {
+            Ok(Some(0))
         }
     }
 
@@ -247,10 +368,25 @@ mod tests {
     async fn get_all_posts_calculates_pagination() {
         let service = PostService::new(Arc::new(MockPostRepo { create_err: None }));
         let query = PaginationQuery { page: Some(2), limit: Some(10) };
-        let res = service.get_all_posts(&query).await.unwrap();
+        let res = service.get_all_posts(None, &query).await.unwrap();
         assert_eq!(res.page, 2);
         assert_eq!(res.limit, 10);
         assert_eq!(res.total, 25);
         assert_eq!(res.total_pages, 3);
+    }
+
+    #[tokio::test]
+    async fn like_and_save_post_return_updated_counts() {
+        let service = PostService::new(Arc::new(MockPostRepo { create_err: None }));
+        let post_id = Uuid::new_v4();
+        let claims = sample_claims();
+
+        let like_res = service.like_post(&claims, post_id).await.unwrap();
+        assert!(like_res.liked);
+        assert_eq!(like_res.like_count, 1);
+
+        let save_res = service.save_post(&claims, post_id).await.unwrap();
+        assert!(save_res.saved);
+        assert_eq!(save_res.save_count, 1);
     }
 }

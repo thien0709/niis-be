@@ -6,7 +6,8 @@ pub mod guard;
 pub mod repository;
 pub mod service;
 
-pub use models::Claims; 
+pub use guard::OptionalClaims;
+pub use models::Claims;
 
 use sqlx::PgPool;
 use std::sync::Arc;

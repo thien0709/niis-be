@@ -3,6 +3,7 @@ use std::env;
 
 use crate::features::auth::service::AuthService;
 use crate::features::categories::service::CategoryService;
+use crate::features::comments::service::CommentService;
 use crate::features::posts::service::PostService;
 
 #[derive(Clone)]
@@ -55,5 +56,6 @@ pub struct AppState {
     pub config: AppConfig,
     pub category_service: CategoryService,
     pub post_service: PostService,
+    pub comment_service: CommentService,
     pub auth_service: AuthService,
 }
