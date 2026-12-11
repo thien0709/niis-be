@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,\n                   c.depth, c.reply_count, c.is_deleted,\n                   CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as \"content!\",\n                   CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as \"author_name!\",\n                   c.created_at, c.updated_at\n            FROM comments c\n            LEFT JOIN users u ON c.author_id = u.id\n            WHERE c.post_id = $1 AND c.parent_id IS NULL\n            ORDER BY c.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            WITH inserted AS (\n                INSERT INTO comments (post_id, author_id, parent_id, root_id, depth, content, image_url)\n                VALUES ($1, $2, $3, $4, $5, $6, $7)\n                RETURNING *\n            )\n            SELECT i.id, i.post_id, i.author_id, i.parent_id, i.root_id,\n                   i.depth, i.reply_count, i.is_deleted, i.content, i.image_url,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   i.created_at, i.updated_at\n            FROM inserted i\n            LEFT JOIN users u ON i.author_id = u.id\n            ",
   "describe": {
     "columns": [
       {
@@ -45,21 +45,26 @@
       },
       {
         "ordinal": 8,
-        "name": "content!",
+        "name": "content",
         "type_info": "Text"
       },
       {
         "ordinal": 9,
+        "name": "image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
         "name": "author_name!",
         "type_info": "Varchar"
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "created_at",
         "type_info": "Timestamptz"
       },
       {
-        "ordinal": 11,
+        "ordinal": 12,
         "name": "updated_at",
         "type_info": "Timestamptz"
       }
@@ -67,8 +72,12 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Int8",
-        "Int8"
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int4",
+        "Text",
+        "Text"
       ]
     },
     "nullable": [
@@ -80,11 +89,12 @@
       false,
       false,
       false,
-      null,
+      false,
+      true,
       null,
       true,
       true
     ]
   },
-  "hash": "358b8edc2f06b89c96503a6c993db9efbf4fe747182b54eff0aaa20455b43b5c"
+  "hash": "7394e5a58387bfdced30e88397f903fec319502ab12d99134a5750fff93385d9"
 }

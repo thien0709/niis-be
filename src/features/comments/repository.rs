@@ -18,6 +18,7 @@ pub trait CommentRepository: Send + Sync {
         root_id: Option<Uuid>,
         depth: i32,
         content: &str,
+        image_url: Option<&str>,
     ) -> Result<Comment, RepositoryError>;
     async fn get_root_by_post(
         &self,
@@ -98,17 +99,18 @@ impl CommentRepository for PostgresCommentRepository {
         root_id: Option<Uuid>,
         depth: i32,
         content: &str,
+        image_url: Option<&str>,
     ) -> Result<Comment, RepositoryError> {
         let comment = sqlx::query_as!(
             Comment,
             r#"
             WITH inserted AS (
-                INSERT INTO comments (post_id, author_id, parent_id, root_id, depth, content)
-                VALUES ($1, $2, $3, $4, $5, $6)
+                INSERT INTO comments (post_id, author_id, parent_id, root_id, depth, content, image_url)
+                VALUES ($1, $2, $3, $4, $5, $6, $7)
                 RETURNING *
             )
             SELECT i.id, i.post_id, i.author_id, i.parent_id, i.root_id,
-                   i.depth, i.reply_count, i.is_deleted, i.content,
+                   i.depth, i.reply_count, i.is_deleted, i.content, i.image_url,
                    COALESCE(u.display_name, u.username) as "author_name!",
                    i.created_at, i.updated_at
             FROM inserted i
@@ -119,7 +121,8 @@ impl CommentRepository for PostgresCommentRepository {
             parent_id,
             root_id,
             depth,
-            content
+            content,
+            image_url
         )
         .fetch_one(&self.pool)
         .await?;
@@ -146,6 +149,7 @@ impl CommentRepository for PostgresCommentRepository {
             SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,
                    c.depth, c.reply_count, c.is_deleted,
                    CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as "content!",
+                   CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,
                    CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as "author_name!",
                    c.created_at, c.updated_at
             FROM comments c
@@ -183,6 +187,7 @@ impl CommentRepository for PostgresCommentRepository {
             SELECT c.id, c.post_id, c.author_id, c.parent_id, c.root_id,
                    c.depth, c.reply_count, c.is_deleted,
                    CASE WHEN c.is_deleted THEN '[Bình luận đã bị xóa]' ELSE c.content END as "content!",
+                   CASE WHEN c.is_deleted THEN NULL ELSE c.image_url END as image_url,
                    CASE WHEN c.is_deleted THEN '[deleted]' ELSE COALESCE(u.display_name, u.username) END as "author_name!",
                    c.created_at, c.updated_at
             FROM comments c
@@ -217,7 +222,7 @@ impl CommentRepository for PostgresCommentRepository {
                 RETURNING *
             )
             SELECT up.id, up.post_id, up.author_id, up.parent_id, up.root_id,
-                   up.depth, up.reply_count, up.is_deleted, up.content,
+                   up.depth, up.reply_count, up.is_deleted, up.content, up.image_url,
                    COALESCE(u.display_name, u.username) as "author_name!",
                    up.created_at, up.updated_at
             FROM updated up
@@ -235,7 +240,7 @@ impl CommentRepository for PostgresCommentRepository {
 
     async fn soft_delete(&self, comment_id: Uuid) -> Result<u64, RepositoryError> {
         let result = sqlx::query!(
-            "UPDATE comments SET is_deleted = true, content = '', updated_at = NOW() WHERE id = $1",
+            "UPDATE comments SET is_deleted = true, content = '', image_url = NULL, updated_at = NOW() WHERE id = $1",
             comment_id
         )
         .execute(&self.pool)
