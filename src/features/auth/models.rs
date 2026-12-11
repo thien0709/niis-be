@@ -63,8 +63,42 @@ pub struct UserInfo {
     pub id: String,
     pub username: String,
     pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+    pub bio: Option<String>,
     pub role: Role,
     pub status: String,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct UpdateProfilePayload {
+    pub display_name: Option<String>,
+    pub bio: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+impl UpdateProfilePayload {
+    pub fn validate(&self) -> Result<(), String> {
+        if let Some(ref display_name) = self.display_name {
+            if display_name.trim().len() > 100 {
+                return Err("Display name must not exceed 100 characters".to_string());
+            }
+        }
+        if let Some(ref bio) = self.bio {
+            if bio.trim().len() > 500 {
+                return Err("Bio must not exceed 500 characters".to_string());
+            }
+        }
+        if let Some(ref avatar_url) = self.avatar_url {
+            let trimmed = avatar_url.trim();
+            if !trimmed.is_empty()
+                && (trimmed.len() > 2048
+                    || (!trimmed.starts_with("https://") && !trimmed.starts_with("http://")))
+            {
+                return Err("Invalid avatar URL".to_string());
+            }
+        }
+        Ok(())
+    }
 }
 
 #[derive(Debug, Serialize, Deserialize)]

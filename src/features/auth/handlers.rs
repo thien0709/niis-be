@@ -1,6 +1,8 @@
 use axum::{extract::State, http::StatusCode};
 use std::sync::Arc;
-use super::models::{AuthResponse, LoginPayload, RegisterPayload};
+use super::models::{
+    AuthResponse, Claims, LoginPayload, RegisterPayload, UpdateProfilePayload, UserInfo,
+};
 use crate::core::error::AppError;
 use crate::core::extractors::AppJson;
 use crate::core::response::ApiResponse;
@@ -28,4 +30,21 @@ pub async fn login(
         .await?;
 
     Ok(ApiResponse::success(response))
+}
+
+pub async fn get_me(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+) -> Result<ApiResponse<UserInfo>, AppError> {
+    let user = state.auth_service.get_me(&claims).await?;
+    Ok(ApiResponse::success(user))
+}
+
+pub async fn update_me(
+    State(state): State<Arc<AppState>>,
+    claims: Claims,
+    AppJson(payload): AppJson<UpdateProfilePayload>,
+) -> Result<ApiResponse<UserInfo>, AppError> {
+    let user = state.auth_service.update_me(&claims, payload).await?;
+    Ok(ApiResponse::success(user))
 }
