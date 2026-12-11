@@ -9,6 +9,9 @@ use crate::features::auth::handlers::{login, register};
 use crate::features::categories::handlers::{
     create_category, delete_category, get_categories, update_category,
 };
+use crate::features::comments::handlers::{
+    create_comment, delete_comment, get_comment_replies, get_post_comments, update_comment,
+};
 use crate::features::posts::handlers::{
     create_post, delete_post, edit_post, get_my_posts, get_post_by_slug, get_posts,
     get_posts_by_category, get_saved_posts, like_post, save_post, unlike_post, unsave_post,
@@ -27,6 +30,16 @@ pub fn api_router() -> Router<Arc<AppState>> {
         .route("/posts/{id}", patch(edit_post).delete(delete_post))
         .route("/posts/{id}/like", post(like_post).delete(unlike_post))
         .route("/posts/{id}/save", post(save_post).delete(unsave_post))
+        // Comments (Reddit-style nested tree)
+        .route(
+            "/posts/{id}/comments",
+            get(get_post_comments).post(create_comment),
+        )
+        .route("/comments/{id}/replies", get(get_comment_replies))
+        .route(
+            "/comments/{id}",
+            patch(update_comment).delete(delete_comment),
+        )
         // Categories
         .route("/categories", get(get_categories).post(create_category))
         .route(

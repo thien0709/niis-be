@@ -21,6 +21,7 @@ use crate::core::response::ApiResponse;
 use crate::core::state::{AppConfig, AppState};
 use crate::features::auth::create_auth_service;
 use crate::features::categories::create_category_service;
+use crate::features::comments::create_comment_service;
 use crate::features::posts::create_post_service;
 
 #[tokio::main]
@@ -63,6 +64,7 @@ async fn main() -> Result<(), sqlx::Error> {
         config,
         category_service: create_category_service(&pool),
         post_service: create_post_service(&pool),
+        comment_service: create_comment_service(&pool),
         auth_service: create_auth_service(&pool),
     });
 

@@ -1,3 +1,4 @@
-pub mod auth; 
-pub mod posts;
+pub mod auth;
 pub mod categories;
+pub mod comments;
+pub mod posts;
