@@ -38,6 +38,7 @@ The codebase follows a **Feature-Based Layered Architecture** (Handler → Servi
 - [Database Migrations](#database-migrations)
 - [CI/CD & Code Quality](#cicd--code-quality)
 - [Production Deployment Checklist](#production-deployment-checklist)
+- [Related Repository](#related-repository)
 - [Author & License](#author--license)
 
 ---
@@ -380,6 +381,12 @@ SQLX_OFFLINE=true cargo check
 - Tune `DB_MAX_CONNECTIONS` according to your PostgreSQL / Supabase connection pool limits.
 - Configure your orchestrator (Docker / Kubernetes / Railway / Fly.io / systemd) to poll `GET /health` for readiness and send `SIGTERM` for graceful shutdown.
 - Run `sqlx migrate run` as part of your release pipeline before starting the new binary.
+
+---
+
+## Related Repository
+
+- **Frontend Web App (Next.js + React + Tailwind CSS)**: [`thien0709/niis-fe`](https://github.com/thien0709/niis-fe)
 
 ---
 
