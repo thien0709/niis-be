@@ -189,7 +189,15 @@ cargo build --release
 
 The server starts on `http://0.0.0.0:8080` by default.
 
-### 4. Updating SQLx Offline Cache (After Modifying SQL Queries)
+### 4. Promote an Admin User (Optional)
+
+Newly registered accounts default to the `user` role. To manage categories (`POST/PATCH/DELETE /api/v1/categories`), promote an account to `admin` in PostgreSQL and sign in again to refresh the JWT:
+
+```sql
+UPDATE users SET role = 'admin' WHERE username = '<your_username>';
+```
+
+### 5. Updating SQLx Offline Cache (After Modifying SQL Queries)
 
 Whenever you add or change a `sqlx::query!` / `sqlx::query_as!` macro, regenerate `.sqlx/` metadata before committing so CI passes:
 
@@ -211,7 +219,7 @@ See [`.env.example`](.env.example) for the full template.
 | `PORT` | No | `8080` | TCP port to listen on |
 | `DB_MAX_CONNECTIONS` | No | `10` | Maximum PostgreSQL pool connections |
 | `CORS_ORIGINS` | No | `http://localhost:3000` | Comma-separated list of allowed frontend origins |
-| `RUST_LOG` | No | `info` | `tracing_subscriber` log filter (e.g., `info,tower_http=debug`) |
+| `RUST_LOG` | No | `error` *(tracing default)* | `tracing_subscriber` log filter (e.g., `info,tower_http=debug`) |
 
 ---
 
