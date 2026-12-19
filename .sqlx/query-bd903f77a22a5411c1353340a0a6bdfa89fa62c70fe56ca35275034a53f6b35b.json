@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT t.id, t.name, t.slug,\n                   COUNT(p.id) as \"post_count!\"\n            FROM topics t\n            LEFT JOIN post_topics pt ON pt.topic_id = t.id\n            LEFT JOIN posts p ON p.id = pt.post_id AND p.published = true\n            WHERE ($1::text IS NULL OR t.name ILIKE $1 OR t.slug ILIKE $1)\n            GROUP BY t.id, t.name, t.slug\n            ORDER BY COUNT(p.id) DESC, t.name ASC\n            LIMIT $2\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 3,
+        "name": "post_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "bd903f77a22a5411c1353340a0a6bdfa89fa62c70fe56ca35275034a53f6b35b"
+}

@@ -5,6 +5,7 @@ use crate::features::auth::service::AuthService;
 use crate::features::categories::service::CategoryService;
 use crate::features::comments::service::CommentService;
 use crate::features::posts::service::PostService;
+use crate::features::topics::service::TopicService;
 
 #[derive(Clone)]
 pub struct AppConfig {
@@ -58,4 +59,5 @@ pub struct AppState {
     pub post_service: PostService,
     pub comment_service: CommentService,
     pub auth_service: AuthService,
+    pub topic_service: TopicService,
 }

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.slug = $1 AND p.published = true\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug, p.content_markdown,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $2) as \"is_saved!\",\n                   COALESCE(\n                     ARRAY(\n                       SELECT t.name\n                       FROM post_topics pt\n                       JOIN topics t ON t.id = pt.topic_id\n                       WHERE pt.post_id = p.id\n                       ORDER BY t.name ASC\n                     ),\n                     ARRAY[]::text[]\n                   ) as \"topics!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.slug = $1 AND p.published = true\n            ",
   "describe": {
     "columns": [
       {
@@ -87,6 +87,11 @@
         "ordinal": 16,
         "name": "is_saved!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 17,
+        "name": "topics!",
+        "type_info": "VarcharArray"
       }
     ],
     "parameters": {
@@ -112,8 +117,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "43c736e57abaadcf798d405ad6ec28037838625cd3346cadf76c344a2d6bc568"
+  "hash": "0b1fb76a7745dffdab40708c747b2df7dd43c3360905dc1d0709786a9c706b2e"
 }

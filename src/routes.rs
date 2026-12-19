@@ -17,6 +17,7 @@ use crate::features::posts::handlers::{
     get_posts_by_category, get_posts_by_username, get_saved_posts, like_post, save_post,
     unlike_post, unsave_post,
 };
+use crate::features::topics::handlers::get_topics;
 
 pub fn api_router() -> Router<Arc<AppState>> {
     Router::new()
@@ -44,11 +45,12 @@ pub fn api_router() -> Router<Arc<AppState>> {
             "/comments/{id}",
             patch(update_comment).delete(delete_comment),
         )
-        // Categories
+        // Categories & Topics
         .route("/categories", get(get_categories).post(create_category))
         .route(
             "/categories/{id}",
             patch(update_category).delete(delete_category),
         )
         .route("/categories/{id}/posts", get(get_posts_by_category))
+        .route("/topics", get(get_topics))
 }

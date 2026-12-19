@@ -9,7 +9,8 @@ use crate::core::response::ApiResponse;
 use crate::core::state::AppState;
 use crate::features::auth::{Claims, OptionalClaims};
 use super::models::{
-    CreatePostPayload, LikeResponse, Post, PostSummary, SaveResponse, UpdatePostPayload,
+    CreatePostPayload, LikeResponse, Post, PostListQuery, PostSummary, SaveResponse,
+    UpdatePostPayload,
 };
 
 pub async fn create_post(
@@ -24,11 +25,11 @@ pub async fn create_post(
 pub async fn get_posts(
     State(state): State<Arc<AppState>>,
     OptionalClaims(claims): OptionalClaims,
-    AppQuery(pagination): AppQuery<PaginationQuery>,
+    AppQuery(query): AppQuery<PostListQuery>,
 ) -> Result<ApiResponse<PaginatedResponse<PostSummary>>, AppError> {
     let posts = state
         .post_service
-        .get_all_posts(claims.as_ref(), &pagination)
+        .get_all_posts(claims.as_ref(), &query)
         .await?;
     Ok(ApiResponse::success(posts))
 }
