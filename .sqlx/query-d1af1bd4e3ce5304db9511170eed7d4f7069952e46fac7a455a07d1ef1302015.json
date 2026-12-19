@@ -1,0 +1,124 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as \"is_saved!\",\n                   COALESCE(\n                     ARRAY(\n                       SELECT t.name\n                       FROM post_topics pt\n                       JOIN topics t ON t.id = pt.topic_id\n                       WHERE pt.post_id = p.id\n                       ORDER BY t.name ASC\n                     ),\n                     ARRAY[]::text[]\n                   ) as \"topics!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            LEFT JOIN categories c ON p.category_id = c.id\n            WHERE p.published = true\n              AND ($2::uuid IS NULL OR p.category_id = $2)\n              AND ($3::text IS NULL OR c.slug = $3)\n              AND (\n                $4::text IS NULL OR EXISTS(\n                  SELECT 1 FROM post_topics pt\n                  JOIN topics t ON t.id = pt.topic_id\n                  WHERE pt.post_id = p.id AND t.slug = $4\n                )\n              )\n              AND (\n                $5::text IS NULL\n                OR p.title ILIKE $5\n                OR COALESCE(u.display_name, u.username) ILIKE $5\n                OR u.username ILIKE $5\n                OR COALESCE(c.name, '') ILIKE $5\n                OR COALESCE(c.slug, '') ILIKE $5\n                OR EXISTS(\n                  SELECT 1 FROM post_topics pt\n                  JOIN topics t ON t.id = pt.topic_id\n                  WHERE pt.post_id = p.id\n                    AND (t.name ILIKE $5 OR t.slug ILIKE $5)\n                )\n              )\n            ORDER BY p.created_at DESC\n            LIMIT $6 OFFSET $7\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "author_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "category_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "title",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 4,
+        "name": "slug",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 5,
+        "name": "cover_image_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "published",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 7,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 9,
+        "name": "like_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 10,
+        "name": "comment_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 11,
+        "name": "save_count",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 12,
+        "name": "author_name!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 13,
+        "name": "author_username!",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 14,
+        "name": "is_liked!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 15,
+        "name": "is_saved!",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "topics!",
+        "type_info": "VarcharArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "d1af1bd4e3ce5304db9511170eed7d4f7069952e46fac7a455a07d1ef1302015"
+}

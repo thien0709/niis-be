@@ -2,7 +2,8 @@ use std::sync::Arc;
 use uuid::Uuid;
 use slug::slugify;
 use super::models::{
-    CreatePostPayload, LikeResponse, Post, PostSummary, SaveResponse, UpdatePostPayload,
+    CreatePostPayload, LikeResponse, Post, PostFilter, PostListQuery, PostSummary, SaveResponse,
+    UpdatePostPayload, normalize_topics,
 };
 use super::repository::PostRepository;
 use crate::core::error::RepositoryError;
@@ -24,10 +25,15 @@ impl PostService {
         payload.validate().map_err(PostError::ValidationError)?;
         payload.title = payload.title.trim().to_string();
 
+        let topics = match payload.topics.as_deref() {
+            Some(raw) => normalize_topics(raw).map_err(PostError::ValidationError)?,
+            None => Vec::new(),
+        };
+
         let author_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
         let slug = slugify(&payload.title);
 
-        self.repo.create(author_id, &slug, &payload).await.map_err(|e| match e {
+        self.repo.create(author_id, &slug, &payload, &topics).await.map_err(|e| match e {
             RepositoryError::DuplicateRecord => PostError::DuplicateSlug,
             RepositoryError::ForeignKeyViolation(constraint) => {
                 if constraint.as_deref().is_some_and(|c| c.contains("author")) {
@@ -46,14 +52,56 @@ impl PostService {
     pub async fn get_all_posts(
         &self,
         viewer: Option<&Claims>,
-        pagination: &PaginationQuery,
+        query: &PostListQuery,
     ) -> Result<PaginatedResponse<PostSummary>, PostError> {
         let viewer_id = viewer.and_then(|c| Uuid::parse_str(&c.sub).ok());
-        let (page, limit, sql_limit, sql_offset) = pagination.normalized();
-        let (posts, total) = self.repo.get_all(viewer_id, sql_limit, sql_offset).await.map_err(|e| {
-            tracing::error!("Failed to fetch posts from DB: {:?}", e);
-            PostError::InternalError
-        })?;
+        let (page, limit, sql_limit, sql_offset) = query.pagination().normalized();
+
+        let search = query
+            .q
+            .as_deref()
+            .map(str::trim)
+            .map(|s| s.trim_start_matches('#').trim())
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+
+        let (category_id, category_slug) = match query
+            .category
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            Some(raw) => match Uuid::parse_str(raw) {
+                Ok(id) => (Some(id), None),
+                Err(_) => (None, Some(slugify(raw))),
+            },
+            None => (None, None),
+        };
+
+        let topic_slug = query
+            .topic
+            .as_deref()
+            .map(str::trim)
+            .map(|s| s.trim_start_matches('#').trim())
+            .filter(|s| !s.is_empty())
+            .map(slugify)
+            .filter(|s| !s.is_empty());
+
+        let filter = PostFilter {
+            search,
+            category_id,
+            category_slug,
+            topic_slug,
+        };
+
+        let (posts, total) = self
+            .repo
+            .get_all(viewer_id, &filter, sql_limit, sql_offset)
+            .await
+            .map_err(|e| {
+                tracing::error!("Failed to fetch posts from DB: {:?}", e);
+                PostError::InternalError
+            })?;
 
         Ok(PaginatedResponse::new(posts, total, page, limit))
     }
@@ -152,10 +200,19 @@ impl PostService {
         payload.validate().map_err(PostError::ValidationError)?;
         payload.title = payload.title.map(|t| t.trim().to_string());
 
+        let topics = match payload.topics.as_deref() {
+            Some(raw) => Some(normalize_topics(raw).map_err(PostError::ValidationError)?),
+            None => None,
+        };
+
         let author_id = Uuid::parse_str(&claims.sub).map_err(|_| PostError::InvalidToken)?;
         let new_slug = payload.title.as_ref().map(|t| slugify(t));
 
-        match self.repo.update(post_id, author_id, &payload, new_slug).await {
+        match self
+            .repo
+            .update(post_id, author_id, &payload, new_slug, topics.as_deref())
+            .await
+        {
             Ok(Some(post)) => Ok(post),
             Ok(None) => Err(PostError::NotFound),
             Err(RepositoryError::DuplicateRecord) => Err(PostError::DuplicateSlug),
@@ -263,7 +320,13 @@ mod tests {
 
     #[async_trait]
     impl PostRepository for MockPostRepo {
-        async fn create(&self, author_id: Uuid, slug: &str, payload: &CreatePostPayload) -> Result<Post, RepositoryError> {
+        async fn create(
+            &self,
+            author_id: Uuid,
+            slug: &str,
+            payload: &CreatePostPayload,
+            topics: &[(String, String)],
+        ) -> Result<Post, RepositoryError> {
             if let Some(err_fn) = self.create_err {
                 return Err(err_fn());
             }
@@ -285,10 +348,17 @@ mod tests {
                 author_username: "tester".to_string(),
                 is_liked: false,
                 is_saved: false,
+                topics: topics.iter().map(|(name, _)| name.clone()).collect(),
             })
         }
 
-        async fn get_all(&self, _viewer_id: Option<Uuid>, _limit: i64, _offset: i64) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
+        async fn get_all(
+            &self,
+            _viewer_id: Option<Uuid>,
+            _filter: &PostFilter,
+            _limit: i64,
+            _offset: i64,
+        ) -> Result<(Vec<PostSummary>, i64), RepositoryError> {
             Ok((vec![], 25))
         }
 
@@ -312,7 +382,14 @@ mod tests {
             Ok((vec![], 0))
         }
 
-        async fn update(&self, _post_id: Uuid, _author_id: Uuid, _payload: &UpdatePostPayload, _new_slug: Option<String>) -> Result<Option<Post>, RepositoryError> {
+        async fn update(
+            &self,
+            _post_id: Uuid,
+            _author_id: Uuid,
+            _payload: &UpdatePostPayload,
+            _new_slug: Option<String>,
+            _topics: Option<&[(String, String)]>,
+        ) -> Result<Option<Post>, RepositoryError> {
             Ok(None)
         }
 
@@ -354,6 +431,7 @@ mod tests {
             content_markdown: "Hello".to_string(),
             cover_image_url: None,
             category_id: None,
+            topics: None,
         };
         let result = service.create_post(&sample_claims(), payload).await;
         assert!(matches!(result, Err(PostError::ValidationError(_))));
@@ -369,6 +447,7 @@ mod tests {
             content_markdown: "Content".to_string(),
             cover_image_url: None,
             category_id: None,
+            topics: None,
         };
         let result = service.create_post(&sample_claims(), payload).await;
         assert!(matches!(result, Err(PostError::DuplicateSlug)));
@@ -384,6 +463,7 @@ mod tests {
             content_markdown: "Content".to_string(),
             cover_image_url: None,
             category_id: Some(Uuid::new_v4()),
+            topics: None,
         };
         let result = service.create_post(&sample_claims(), payload).await;
         assert!(matches!(result, Err(PostError::InvalidCategory)));
@@ -392,12 +472,35 @@ mod tests {
     #[tokio::test]
     async fn get_all_posts_calculates_pagination() {
         let service = PostService::new(Arc::new(MockPostRepo { create_err: None }));
-        let query = PaginationQuery { page: Some(2), limit: Some(10) };
+        let query = PostListQuery {
+            page: Some(2),
+            limit: Some(10),
+            q: None,
+            category: None,
+            topic: None,
+        };
         let res = service.get_all_posts(None, &query).await.unwrap();
         assert_eq!(res.page, 2);
         assert_eq!(res.limit, 10);
         assert_eq!(res.total, 25);
         assert_eq!(res.total_pages, 3);
+    }
+
+    #[test]
+    fn normalize_topics_deduplicates_and_enforces_limit() {
+        let cleaned = normalize_topics(&[
+            " #Rust ".to_string(),
+            "rust".to_string(),
+            "Axum".to_string(),
+            "".to_string(),
+        ])
+        .unwrap();
+        assert_eq!(cleaned.len(), 2);
+        assert_eq!(cleaned[0], ("Rust".to_string(), "rust".to_string()));
+        assert_eq!(cleaned[1], ("Axum".to_string(), "axum".to_string()));
+
+        let too_many: Vec<String> = (1..=6).map(|i| format!("topic-{i}")).collect();
+        assert!(normalize_topics(&too_many).is_err());
     }
 
     #[tokio::test]

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO post_topics (post_id, topic_id)\n                VALUES ($1, $2)\n                ON CONFLICT (post_id, topic_id) DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "22653f54da1f7e447d1380a83a2c19cb4c8edac138e2d2fbb07b2f88db172cb8"
+}

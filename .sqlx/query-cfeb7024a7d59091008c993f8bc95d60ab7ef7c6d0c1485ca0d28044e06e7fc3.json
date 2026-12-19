@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as \"is_saved!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.published = true\n            ORDER BY p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
+  "query": "\n            SELECT p.id, p.author_id, p.category_id, p.title, p.slug,\n                    p.cover_image_url, p.published, p.created_at, p.updated_at,\n                    p.like_count, p.comment_count, p.save_count,\n                   COALESCE(u.display_name, u.username) as \"author_name!\",\n                   COALESCE(u.username, '') as \"author_username!\",\n                   EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) as \"is_liked!\",\n                   EXISTS(SELECT 1 FROM post_saves ps WHERE ps.post_id = p.id AND ps.user_id = $1) as \"is_saved!\",\n                   COALESCE(\n                     ARRAY(\n                       SELECT t.name\n                       FROM post_topics pt\n                       JOIN topics t ON t.id = pt.topic_id\n                       WHERE pt.post_id = p.id\n                       ORDER BY t.name ASC\n                     ),\n                     ARRAY[]::text[]\n                   ) as \"topics!\"\n            FROM posts p\n            LEFT JOIN users u ON p.author_id = u.id\n            WHERE p.author_id = $1\n            ORDER BY p.updated_at DESC, p.created_at DESC\n            LIMIT $2 OFFSET $3\n            ",
   "describe": {
     "columns": [
       {
@@ -82,6 +82,11 @@
         "ordinal": 15,
         "name": "is_saved!",
         "type_info": "Bool"
+      },
+      {
+        "ordinal": 16,
+        "name": "topics!",
+        "type_info": "VarcharArray"
       }
     ],
     "parameters": {
@@ -107,8 +112,9 @@
       null,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "5120bc167598f6e8f81547cdebf6c6617625588577764b4f22e943172bf367a0"
+  "hash": "cfeb7024a7d59091008c993f8bc95d60ab7ef7c6d0c1485ca0d28044e06e7fc3"
 }
